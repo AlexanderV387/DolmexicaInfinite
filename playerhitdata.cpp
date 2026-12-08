@@ -1,6 +1,7 @@
 #include "playerhitdata.h"
 
 #include <assert.h>
+#include <algorithm>
 
 #include <prism/datastructures.h>
 #include <prism/log.h>
@@ -104,6 +105,7 @@ void setHitDataActive(DreamPlayer* tPlayer)
 	assert(isGeneralPlayer(tPlayer));
 	PlayerHitData* e = &tPlayer->mPassiveHitData;
 	e->mIsActive = 1;
+	tPlayer->mHitDefContacts.clear();
 }
 
 void setReceivedHitDataInactive(void * tHitData)
@@ -1963,4 +1965,46 @@ MugenAttackClassFlags convertMugenAttackClassToFlag(MugenAttackClass tAttackClas
 		logWarningFormat("Unrecognized attack class %d. Defaulting to normal attack flag.", int(tAttackClass));
 		return MUGEN_ATTACK_CLASS_NORMAL_FLAG;
 	}
+}
+
+// HitDef parameters that were read and kept, never used (see setPlayerHit).
+int getActiveHitDataPlayer1SpritePriority(DreamPlayer* tPlayer) { return tPlayer->mActiveHitData.mPlayer1DrawingPriority; }
+int getActiveHitDataPlayer2SpritePriority(DreamPlayer* tPlayer) { return tPlayer->mActiveHitData.mPlayer2DrawingPriority; }
+int isActiveHitDataPlayer1TurningAround(DreamPlayer* tPlayer) { return tPlayer->mActiveHitData.mIsPlayer1TurningAround; }
+int getActiveHitDataPlayer1ChangeFaceDirectionRelativeToPlayer2(DreamPlayer* tPlayer) { return tPlayer->mActiveHitData.mPlayer1ChangeFaceDirectionRelativeToPlayer2; }
+int getActiveHitDataKill(DreamPlayer* tPlayer) { return tPlayer->mActiveHitData.mCanKill; }
+int getActiveHitDataGuardKill(DreamPlayer* tPlayer) { return tPlayer->mActiveHitData.mCanGuardKill; }
+int getActiveHitDataNumberOfHits(DreamPlayer* tPlayer) { return std::max(0, tPlayer->mActiveHitData.mNumberOfHitsForComboCounter); }
+int getActiveHitDataDownHitTime(DreamPlayer* tPlayer) { return tPlayer->mActiveHitData.mDownHitTime; }
+int getActiveHitDataDownBounce(DreamPlayer* tPlayer) { return tPlayer->mActiveHitData.mDownDoesBounce; }
+MugenHitAnimationType getActiveHitDataAirAnimationType(DreamPlayer* tPlayer) { return tPlayer->mActiveHitData.mAirAnimationType; }
+MugenHitAnimationType getActiveHitDataFallAnimationType(DreamPlayer* tPlayer) { return tPlayer->mActiveHitData.mFallAnimationType; }
+
+float getActiveHitDataDownVelocityX(DreamPlayer* tPlayer)
+{
+	return transformDreamCoordinates(tPlayer->mActiveHitData.mDownVelocity.x, getActiveHitDataCoordinateP(tPlayer), getPlayerCoordinateP(tPlayer));
+}
+
+float getActiveHitDataDownVelocityY(DreamPlayer* tPlayer)
+{
+	return transformDreamCoordinates(tPlayer->mActiveHitData.mDownVelocity.y, getActiveHitDataCoordinateP(tPlayer), getPlayerCoordinateP(tPlayer));
+}
+
+float getActiveHitDataAirGuardVelocityX(DreamPlayer* tPlayer)
+{
+	return transformDreamCoordinates(tPlayer->mActiveHitData.mAirGuardVelocity.x, getActiveHitDataCoordinateP(tPlayer), getPlayerCoordinateP(tPlayer));
+}
+
+float getActiveHitDataAirGuardVelocityY(DreamPlayer* tPlayer)
+{
+	return transformDreamCoordinates(tPlayer->mActiveHitData.mAirGuardVelocity.y, getActiveHitDataCoordinateP(tPlayer), getPlayerCoordinateP(tPlayer));
+}
+
+// hitonce, as in MUGEN: 1 for throws when not given, else 0. With 0 the
+// HitDef stays active after its first hit and can still hit others (each
+// one once), as an opponent's helpers next to him.
+int isHitDataHittingOnce(const PlayerHitData* tHitData)
+{
+	if (tHitData->mDoesOnlyHitOneEnemy >= 0) return tHitData->mDoesOnlyHitOneEnemy != 0;
+	return tHitData->mAttackType == MUGEN_ATTACK_TYPE_THROW;
 }

@@ -442,6 +442,11 @@ static void resetHelperState(DreamPlayer* p) {
 	p->mFallAmountInCombo = 0;
 	p->mGetHitVarHitCount = 0;
 	p->mGetHitVarGuarded = 0;
+	p->mGetHitVarAnimType = 0;
+	p->mGetHitVarHitTime = -1;
+	p->mGetHitVarCtrlTime = 0;
+	p->mGetHitVarSlideTime = 0;
+	p->mHitDefContacts.clear();
 
 	p->mAttackMultiplier = 1;
 
@@ -2561,6 +2566,7 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 	stopSoundEffect(parsePlayerSoundEffectChannel(0, p));
 	removeExplodsForPlayerAfterHit(p);
 
+	const int wasFacingRightBeforeHit = getPlayerIsFacingRight(p);
 	copyHitDataToActive(p, tHitData);
 
 	const auto player2ChangeFaceDirectionRelativeToPlayer1 = getActiveHitDataPlayer2ChangeFaceDirectionRelativeToPlayer1(p);
@@ -2588,21 +2594,57 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 	}
 	p->mGetHitVarGuarded = isPlayerGuarding(p);
 
+	// The hit's velocity, fall and times by the state it lands on, as in
+	// MUGEN (see Ikemen's hit handling): airguard.velocity guarding in the
+	// air, down.velocity and down.hittime lying on the ground (down.bounce:
+	// no bounce off it unless set), and the fall flag kept through a combo.
+	// Guarding in the air took guard.velocity with no y, a hit lying down
+	// the ground velocity, and a light hit on a falling opponent stopped
+	// its fall.
+	const int coordinateP = getPlayerCoordinateP(p);
+	const auto stateTypeHit = getPlayerStateType(p);
+	const int keepsFalling = wasInCombo && wasFalling;
+	int hitTime, controlTime;
 	if (isPlayerGuarding(p)) {
-		setActiveHitDataVelocityX(p, getActiveHitDataGuardVelocity(p), getPlayerCoordinateP(p));
-		setActiveHitDataVelocityY(p, 0, getPlayerCoordinateP(p));
+		hitTime = getActiveHitDataGuardHitTime(p);
+		if (stateTypeHit == MUGEN_STATE_TYPE_AIR) {
+			setActiveHitDataVelocityX(p, getActiveHitDataAirGuardVelocityX(p), coordinateP);
+			setActiveHitDataVelocityY(p, getActiveHitDataAirGuardVelocityY(p), coordinateP);
+			controlTime = getActiveHitDataAirGuardControlTime(p);
+		}
+		else {
+			setActiveHitDataVelocityX(p, getActiveHitDataGuardVelocity(p), coordinateP);
+			setActiveHitDataVelocityY(p, 0, coordinateP);
+			controlTime = getActiveHitDataGuardControlTime(p);
+		}
 		p->mIsFalling = 0;
 	}
-	else if (getPlayerStateType(p) == MUGEN_STATE_TYPE_AIR) {
-		setActiveHitDataVelocityX(p, getActiveHitDataAirVelocityX(p), getPlayerCoordinateP(p));
-		setActiveHitDataVelocityY(p, getActiveHitDataAirVelocityY(p), getPlayerCoordinateP(p));
-		p->mIsFalling = getActiveHitDataAirFall(p);
+	else if (stateTypeHit == MUGEN_STATE_TYPE_AIR) {
+		setActiveHitDataVelocityX(p, getActiveHitDataAirVelocityX(p), coordinateP);
+		setActiveHitDataVelocityY(p, getActiveHitDataAirVelocityY(p), coordinateP);
+		p->mIsFalling = keepsFalling || getActiveHitDataAirFall(p);
+		hitTime = controlTime = getActiveHitDataAirHitTime(p);
+	}
+	else if (stateTypeHit == MUGEN_STATE_TYPE_LYING) {
+		p->mIsFalling = keepsFalling || getActiveHitDataFall(p);
+		hitTime = controlTime = getActiveHitDataDownHitTime(p);
+		if (getPlayerPositionY(p, coordinateP) >= 0) {
+			setActiveHitDataVelocityX(p, getActiveHitDataDownVelocityX(p), coordinateP);
+			setActiveHitDataVelocityY(p, getActiveHitDataDownVelocityY(p), coordinateP);
+			if (!getActiveHitDataDownBounce(p) && getActiveHitDataDownVelocityY(p) != 0) {
+				setActiveHitDataFallYVelocity(p, 0, coordinateP);
+			}
+		}
+		else {
+			setActiveHitDataVelocityX(p, getActiveHitDataAirVelocityX(p), coordinateP);
+			setActiveHitDataVelocityY(p, getActiveHitDataAirVelocityY(p), coordinateP);
+		}
 	}
 	else {
 		setPlayerForceStand(p);
-		setActiveHitDataVelocityX(p, getActiveHitDataGroundVelocityX(p), getPlayerCoordinateP(p));
-		setActiveHitDataVelocityY(p, getActiveHitDataGroundVelocityY(p), getPlayerCoordinateP(p));
-		p->mIsFalling = getActiveHitDataFall(p);
+		setActiveHitDataVelocityX(p, getActiveHitDataGroundVelocityX(p), coordinateP);
+		setActiveHitDataVelocityY(p, getActiveHitDataGroundVelocityY(p), coordinateP);
+		p->mIsFalling = keepsFalling || getActiveHitDataFall(p);
 		// MUGEN's own workaround (kept by Ikemen): a falling hit on the
 		// ground with no y velocity gets a tiny upward one, so that P2 does
 		// fall and lie down (New Kyouki's L: Rugal stayed on his feet, and
@@ -2610,8 +2652,21 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 		if (p->mIsFalling && !getActiveHitDataForceNoFall(p) && getActiveHitDataGroundVelocityY(p) == 0) {
 			setActiveHitDataVelocityY(p, -0.001, 320);
 		}
+		// Sent up, the hit lasts air.hittime.
+		hitTime = getActiveHitDataVelocityY(p) != 0 ? getActiveHitDataAirHitTime(p) : getActiveHitDataGroundHitTime(p);
+		controlTime = getActiveHitDataGroundHitTime(p);
 	}
 	p->mIsFalling = p->mIsFalling && !getActiveHitDataForceNoFall(p);
+	p->mGetHitVarHitTime = std::max(0, hitTime);
+	p->mGetHitVarCtrlTime = controlTime;
+	p->mGetHitVarSlideTime = isPlayerGuarding(p) ? getActiveHitDataGuardSlideTime(p) : getActiveHitDataGroundSlideTime(p);
+	// gethitvar(animtype): fall.animtype falling, air.animtype in the air,
+	// else animtype (back, up or diagup on the ground without being sent up
+	// is hard). It was animtype for all of them.
+	if (p->mIsFalling) p->mGetHitVarAnimType = getActiveHitDataFallAnimationType(p);
+	else if (stateTypeHit == MUGEN_STATE_TYPE_AIR) p->mGetHitVarAnimType = getActiveHitDataAirAnimationType(p);
+	else if (getActiveHitDataAnimationType(p) >= MUGEN_HIT_ANIMATION_TYPE_BACK && getActiveHitDataVelocityY(p) == 0) p->mGetHitVarAnimType = MUGEN_HIT_ANIMATION_TYPE_HARD;
+	else p->mGetHitVarAnimType = getActiveHitDataAnimationType(p);
 
 	if (!isPlayerGuarding(p)) {
 		setPlayerHitPosition(p, tOtherPlayer);
@@ -2640,6 +2695,12 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 		powerUp2 = getActiveHitDataPlayer1PowerAdded(p);
 		hitPauseDuration = getActiveHitDataPlayer1PauseTime(p);
 		hitShakeDuration = getActiveHitDataPlayer2PauseTime(p);
+	}
+
+	// kill = 0 (guard.kill guarded): the hit leaves at least 1 life.
+	const int canKill = isPlayerGuarding(p) ? getActiveHitDataGuardKill(p) : getActiveHitDataKill(p);
+	if (!canKill && damage > 0 && p->mLife > 0 && damage >= p->mLife) {
+		damage = p->mLife - 1;
 	}
 
 	p->mIsHitShakeActive = 1;
@@ -2672,6 +2733,22 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 	setPlayerUnHitPaused(p);
 	setPlayerUnHitPaused(tOtherPlayer);
 	const int wasGuarding = isPlayerGuarding(p);
+	// p1sprpriority and p2sprpriority, hit or guarded (a projectile's
+	// player keeps its own); p1facing and p1getp2facing on a hit: the
+	// attacker turns (throws that end facing the other way). Never applied.
+	if (!isPlayerProjectile(p)) {
+		if (!isPlayerProjectile(tOtherPlayer)) setPlayerSpritePriority(tOtherPlayer, getActiveHitDataPlayer1SpritePriority(p));
+		setPlayerSpritePriority(p, getActiveHitDataPlayer2SpritePriority(p));
+	}
+	if (!wasGuarding && !isPlayerProjectile(tOtherPlayer)) {
+		const int getP2Facing = getActiveHitDataPlayer1ChangeFaceDirectionRelativeToPlayer2(p);
+		if (getP2Facing) {
+			setPlayerIsFacingRight(tOtherPlayer, getP2Facing > 0 ? wasFacingRightBeforeHit : !wasFacingRightBeforeHit);
+		}
+		else if (isActiveHitDataPlayer1TurningAround(p)) {
+			setPlayerIsFacingRight(tOtherPlayer, !getPlayerIsFacingRight(tOtherPlayer));
+		}
+	}
 	DreamPlayer* const root = getPlayerRoot(p);
 	const int isProjectileHit = isPlayerProjectile(p);
 	setPlayerHitStates(p, tOtherPlayer, hasPlayerMatchingHitOverride);
@@ -3013,8 +3090,9 @@ static void playerHitEval(DreamPlayer* p, PlayerHitData& tHitDataReference) {
 		playPlayerHitSpark(p, otherPlayer, otherPlayer, isActiveHitDataGuardSparkInPlayerFile(p), getActiveHitDataGuardSparkNumber(p), getActiveHitDataSparkXY(p));
 	}
 	else {
-		increasePlayerHitCount(otherPlayer);
-		increaseDisplayedComboCounter(getPlayerOtherPlayer(p), 1);
+		// numhits: what the hit adds to HitCount and the combo counter.
+		increasePlayerHitCount(otherPlayer, getActiveHitDataNumberOfHits(p));
+		increaseDisplayedComboCounter(getPlayerOtherPlayer(p), getActiveHitDataNumberOfHits(p));
 		playPlayerHitSound(p, getActiveHitDataHitSound);
 		playPlayerHitSpark(p, otherPlayer, otherPlayer, isActiveHitDataSparkInPlayerFile(p), getActiveHitDataSparkNumber(p), getActiveHitDataSparkXY(p));
 		setEnvironmentShake(getActiveHitDataEnvironmentShakeTime(p), getActiveHitDataEnvironmentShakeFrequency(p), getActiveHitDataEnvironmentShakeAmplitude(p), getActiveHitDataEnvironmentShakePhase(p), getPlayerCoordinateP(p));
@@ -3050,6 +3128,20 @@ static int isValidAffectTeam(DreamPlayer* p, DreamPlayer* attackingPlayer) {
 
 static int isPlayerStateMachineValid(DreamPlayer* p) {
 	return isValidDreamRegisteredStateMachine(p->mRegisteredStateMachine);
+}
+
+// chainid and nochainid, as in MUGEN (see Ikemen's attrCheck): a HitDef
+// with a chainid only hits one being hit by a hit with that id; one being
+// hit by this player with an id in nochainid is not hit. Never checked.
+static int isChainAllowingHit(DreamPlayer* p, DreamPlayer* tAttacker, const PlayerHitData* tHitData) {
+	const int isBeingHit = getPlayerStateMoveType(p) == MUGEN_STATE_MOVE_TYPE_BEING_HIT || p->mIsHitShakeActive;
+	const int currentHitID = isBeingHit ? p->mActiveHitData.mHitID : 0;
+	if (tHitData->mChainID >= 0 && currentHitID != tHitData->mChainID) return 0;
+	if (isBeingHit && p->mActiveHitData.mPlayer == tAttacker) {
+		if (tHitData->mNoChainIDs.x >= 0 && currentHitID == tHitData->mNoChainIDs.x) return 0;
+		if (tHitData->mNoChainIDs.y >= 0 && currentHitID == tHitData->mNoChainIDs.y) return 0;
+	}
+	return 1;
 }
 
 void playerHitCB(void* tData, void* tHitData, int /*tOtherCollisionList*/)
@@ -3092,6 +3184,19 @@ void playerHitCB(void* tData, void* tHitData, int /*tOtherCollisionList*/)
 	if (isIgnoredBecauseOfJuggle(p, otherPlayer, receivedHitData)) return;
 	if (getDreamTimeSinceKO() > getOverHitTime()) return;
 	
+	if (!isChainAllowingHit(p, otherPlayer, receivedHitData)) return;
+
+	// A HitDef with hitonce = 0 (MUGEN's default but for throws) stays
+	// active for others: the opponent's helpers next to him are hit by the
+	// same attack. Each one only once, until the HitDef is set again.
+	if (!isPlayerProjectile(otherPlayer) && !isHitDataHittingOnce(receivedHitData)) {
+		auto& contacts = otherPlayer->mHitDefContacts;
+		if (std::find(contacts.begin(), contacts.end(), p->mUniqueID) != contacts.end()) return;
+		contacts.push_back(p->mUniqueID);
+		p->mReceivedHitData.push_back(*receivedHitData);
+		return;
+	}
+
 	PlayerHitData copyHitData = *receivedHitData;
 	setReceivedHitDataInactive(tHitData);
 	p->mReceivedHitData.push_back(copyHitData);
@@ -4264,16 +4369,11 @@ int isPlayerHitShakeOver(DreamPlayer* p)
 	return !p->mIsHitShakeActive;
 }
 
+// The hit's time as it was chosen when it landed (see setPlayerHit): by the
+// state type it hit (not the one at the end of the shake), down.hittime
+// lying down, air.hittime for a ground hit sending up.
 static int getPlayerHitOverDuration(DreamPlayer* p) {
-	if (isPlayerGuarding(p)) {
-		return getActiveHitDataGuardHitTime(p);
-	}
-	else if (getPlayerStateType(p) == MUGEN_STATE_TYPE_AIR) {
-		return getActiveHitDataAirHitTime(p);
-	}
-	else {
-		return getActiveHitDataGroundHitTime(p);
-	}
+	return p->mGetHitVarHitTime;
 }
 
 // Mugen applies the get-hit velocities from the common get-hit states via HitVelSet. A HitOverride or a p2stateno sends the player into a custom state instead, where nothing does that, so the velocities have to stay untouched.
@@ -4316,10 +4416,13 @@ void setPlayerHitOver(DreamPlayer* p) {
 	p->mIsHitOver = 1;
 }
 
+// gethitvar(hittime): the time left before HitOver (counting down after
+// the shake), -1 once over. It was the shake's time left.
 int getPlayerHitTime(DreamPlayer* p)
 {
-	if (!p->mIsHitShakeActive) return -1;
-	return p->mHitShakeDuration - p->mHitShakeNow;
+	if (p->mIsHitShakeActive) return p->mGetHitVarHitTime;
+	if (p->mIsHitOverWaitActive) return p->mHitOverDuration - p->mHitOverNow;
+	return -1;
 }
 
 float getPlayerHitVelocityX(DreamPlayer* p, int tCoordinateP)
@@ -4345,7 +4448,7 @@ int canPlayerRecoverFromFalling(DreamPlayer* p)
 
 int getPlayerSlideTime(DreamPlayer* p)
 {
-	return isPlayerGuarding(p) ? getActiveHitDataGuardSlideTime(p) : getActiveHitDataGroundSlideTime(p);
+	return p->mGetHitVarSlideTime;
 }
  
 float getPlayerDefenseMultiplier(DreamPlayer* p)
@@ -5298,9 +5401,9 @@ int getPlayerUniqueHitCount(DreamPlayer* p)
 	return getPlayerHitCount(p);
 }
 
-void increasePlayerHitCount(DreamPlayer* p)
+void increasePlayerHitCount(DreamPlayer* p, int tAmount)
 {
-	p->mHitCount++;
+	p->mHitCount += tAmount;
 }
 
 int getPlayerGetHitVarHitCount(DreamPlayer* p)
@@ -5791,14 +5894,16 @@ void removeProjectile(DreamPlayer* p) {
 	updatePlayerDestruction(p);
 }
 
+// gethitvar(ctrltime): guard.ctrltime or airguard.ctrltime guarded, the
+// hit's own hit time otherwise, as in MUGEN (it was the guard's for hits).
 int getPlayerControlTime(DreamPlayer* p)
 {
-	if (getPlayerStateType(p) == MUGEN_STATE_TYPE_AIR) {
-		return getActiveHitDataAirGuardControlTime(p);
-	}
-	else {
-		return getActiveHitDataGuardControlTime(p);
-	}
+	return p->mGetHitVarCtrlTime;
+}
+
+int getPlayerGetHitVarAnimType(DreamPlayer* p)
+{
+	return p->mGetHitVarAnimType;
 }
 
 int getPlayerRecoverTime(DreamPlayer* p)

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <map>
+#include <vector>
 
 #include <prism/datastructures.h>
 
@@ -47,6 +48,9 @@ typedef enum {
 // Galactus' floor (an explod of priority -3) covered the first player lying
 // KOed (state 5150, priority -3).
 #define EXPLOD_SPRITE_Z_OFFSET 0.015
+// Explods with ontop: over the stage's front layers (52 and up) and the hit
+// sparks (51), under the EnvColor drawn over everything (62).
+#define EXPLOD_ON_TOP_Z 57
 
 typedef struct {
 	char mDefinitionPath[1024];
@@ -255,6 +259,16 @@ struct DreamPlayer {
 	int mFallAmountInCombo;
 	int mGetHitVarHitCount;
 	int mGetHitVarGuarded;
+	// GetHitVars of the last hit, as MUGEN sets them when it lands (see
+	// setPlayerHitGetHitVars): animtype by the state hit, hittime (also the
+	// time until HitOver), ctrltime and slidetime.
+	int mGetHitVarAnimType;
+	int mGetHitVarHitTime;
+	int mGetHitVarCtrlTime;
+	int mGetHitVarSlideTime;
+	// The ones the active HitDef hit (their unique IDs): one with hitonce = 0
+	// stays active and hits each of them once.
+	std::vector<int> mHitDefContacts;
 
 	float mAttackMultiplier;
 
@@ -676,7 +690,7 @@ void resetPlayerFallAmountInCombo(DreamPlayer* p);
 
 int getPlayerHitCount(DreamPlayer* p);
 int getPlayerUniqueHitCount(DreamPlayer* p);
-void increasePlayerHitCount(DreamPlayer* p);
+void increasePlayerHitCount(DreamPlayer* p, int tAmount = 1);
 void resetPlayerHitCount(DreamPlayer* p);
 int getPlayerGetHitVarHitCount(DreamPlayer* p);
 void increasePlayerComboCounter(DreamPlayer* p, int tValue);
@@ -748,6 +762,7 @@ DreamPlayer* createNewProjectileFromPlayer(DreamPlayer* p);
 void removeProjectile(DreamPlayer* p);
 
 int getPlayerControlTime(DreamPlayer* p);
+int getPlayerGetHitVarAnimType(DreamPlayer* p);
 int getPlayerRecoverTime(DreamPlayer* p);
 
 void setPlayerTempScaleActive(DreamPlayer* p, const Vector2D& tScale);

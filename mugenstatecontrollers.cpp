@@ -3118,13 +3118,16 @@ static void handleHitDefinitionSingleAnimationType(DreamMugenAssignment** tAssig
 	string flag;
 	evaluateDreamAssignmentAndReturnAsString(flag, tAssignment, tPlayer);
 
-	if ("light" == flag) tFunc(tHelper, MUGEN_HIT_ANIMATION_TYPE_LIGHT);
-	else if (("medium" == flag) || ("med" == flag)) tFunc(tHelper, MUGEN_HIT_ANIMATION_TYPE_MEDIUM);
-	else if ("hard" == flag) tFunc(tHelper, MUGEN_HIT_ANIMATION_TYPE_HARD);
-	else if ("heavy" == flag) tFunc(tHelper, MUGEN_HIT_ANIMATION_TYPE_HEAVY);
-	else if ("back" == flag) tFunc(tHelper, MUGEN_HIT_ANIMATION_TYPE_BACK);
-	else if ("up" == flag) tFunc(tHelper, MUGEN_HIT_ANIMATION_TYPE_UP);
-	else if ("diagup" == flag) tFunc(tHelper, MUGEN_HIT_ANIMATION_TYPE_DIAGONAL_UP);
+	// As in MUGEN (and Ikemen): only the first letter counts ("heavy" is
+	// hard, "med" medium); "heavy" was a type of its own, 6, that no get-hit
+	// animation answers to (531 HitDefs in the characters tried).
+	const char first = flag.empty() ? 0 : (char)tolower((unsigned char)flag[0]);
+	if (first == 'l') tFunc(tHelper, MUGEN_HIT_ANIMATION_TYPE_LIGHT);
+	else if (first == 'm') tFunc(tHelper, MUGEN_HIT_ANIMATION_TYPE_MEDIUM);
+	else if (first == 'h') tFunc(tHelper, MUGEN_HIT_ANIMATION_TYPE_HARD);
+	else if (first == 'b') tFunc(tHelper, MUGEN_HIT_ANIMATION_TYPE_BACK);
+	else if (first == 'u') tFunc(tHelper, MUGEN_HIT_ANIMATION_TYPE_UP);
+	else if (first == 'd') tFunc(tHelper, MUGEN_HIT_ANIMATION_TYPE_DIAGONAL_UP);
 	else {
 		logWarningFormat("Unable to parse hitdef animation type %s. Setting to default", flag);
 		tFunc(tHelper, tDefault);
@@ -3297,11 +3300,12 @@ static void handleHitDefinitionSingleAttackHeight(DreamMugenAssignment** tAssign
 	string flag;
 	evaluateDreamAssignmentAndReturnAsString(flag, tAssignment, tPlayer);
 
-	if ("high" == flag) tFunc(tHelper, MUGEN_ATTACK_HEIGHT_HIGH);
-	else if ("low" == flag) tFunc(tHelper, MUGEN_ATTACK_HEIGHT_LOW);
-	else if ("trip" == flag) tFunc(tHelper, MUGEN_ATTACK_HEIGHT_TRIP);
-	else if ("heavy" == flag) tFunc(tHelper, MUGEN_ATTACK_HEIGHT_HEAVY);
-	else if ("none" == flag) tFunc(tHelper, MUGEN_ATTACK_HEIGHT_NONE);
+	// The first letter only, as in MUGEN ("hard" is high).
+	const char first = flag.empty() ? 0 : (char)tolower((unsigned char)flag[0]);
+	if (first == 'h') tFunc(tHelper, MUGEN_ATTACK_HEIGHT_HIGH);
+	else if (first == 'l') tFunc(tHelper, MUGEN_ATTACK_HEIGHT_LOW);
+	else if (first == 't') tFunc(tHelper, MUGEN_ATTACK_HEIGHT_TRIP);
+	else if (first == 'n') tFunc(tHelper, MUGEN_ATTACK_HEIGHT_NONE);
 	else {
 		logWarningFormat("Unable to parse hitdef attack height type %s. Defaulting.", flag);
 		tFunc(tHelper, tDefault);
@@ -3341,7 +3345,7 @@ static void handleHitDefinitionWithController(HitDefinitionController* e, DreamP
 	handleHitDefinitionAffectTeam(&e->mAffectTeam, tPlayer, tHelper);
 	handleHitDefinitionSingleAnimationType(&e->mAnimationType, tPlayer, tHelper, setHitDataAnimationType, MUGEN_HIT_ANIMATION_TYPE_LIGHT);
 	handleHitDefinitionSingleAnimationType(&e->mAirAnimationType, tPlayer, tHelper, setHitDataAirAnimationType, getHitDataAnimationType(tHelper));
-	handleHitDefinitionSingleAnimationType(&e->mFallAnimationType, tPlayer, tHelper, setHitDataFallAnimationType, getHitDataAirAnimationType(tHelper) == MUGEN_HIT_ANIMATION_TYPE_UP ? MUGEN_HIT_ANIMATION_TYPE_UP : MUGEN_HIT_ANIMATION_TYPE_BACK);
+	handleHitDefinitionSingleAnimationType(&e->mFallAnimationType, tPlayer, tHelper, setHitDataFallAnimationType, getHitDataAirAnimationType(tHelper) >= MUGEN_HIT_ANIMATION_TYPE_UP ? getHitDataAirAnimationType(tHelper) : MUGEN_HIT_ANIMATION_TYPE_BACK);
 	handleHitDefinitionPriority(&e->mPriority, tPlayer, tHelper);
 	handleHitDefinitionDamage(&e->mDamage, tPlayer, tHelper);
 	handleHitDefinitionSinglePauseTime(&e->mPauseTime, tPlayer, tHelper, setHitDataPauseTime, 0, 0);
@@ -3410,7 +3414,7 @@ static void handleHitDefinitionWithController(HitDefinitionController* e, DreamP
 	handleHelperSetOneIntegerElement(&e->mHitID, tPlayer, tHelper, setHitDataHitID, 0);
 	handleHelperSetOneIntegerElement(&e->mChainID, tPlayer, tHelper, setHitDataChainID, -1);
 	handleHelperSetTwoIntegerElements(&e->mNoChainID, tPlayer, tHelper, setHitDataNoChainID, -1, -1);
-	handleHelperSetOneIntegerElement(&e->mHitOnce, tPlayer, tHelper, setHitDataHitOnce, 1);
+	handleHelperSetOneIntegerElement(&e->mHitOnce, tPlayer, tHelper, setHitDataHitOnce, -1); // -1: by the attack type (see isHitDataHittingOnce)
 
 	handleHelperSetOneIntegerElement(&e->mKill, tPlayer, tHelper, setHitDataKill, 1);
 	handleHelperSetOneIntegerElement(&e->mGuardKill, tPlayer, tHelper, setHitDataGuardKill, 1);

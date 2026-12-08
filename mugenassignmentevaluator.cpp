@@ -2023,10 +2023,23 @@ static AssignmentReturnValue* movementDownFrictionThresholdFunction(DreamPlayer*
 
 static AssignmentReturnValue* getHitVarXVelAddFunction(DreamPlayer* /*tPlayer*/) { return makeFloatAssignmentReturn(0.0); }
 static AssignmentReturnValue* getHitVarYVelAddFunction(DreamPlayer* tPlayer) { return makeFloatAssignmentReturn(getPlayerDeathVelAddY(tPlayer, getActiveStateMachineCoordinateP())); }
-static AssignmentReturnValue* getHitVarTypeFunction(DreamPlayer* tPlayer) { return makeNumberAssignmentReturn(getActiveHitDataAttackType(tPlayer)); }
-static AssignmentReturnValue* getHitVarAnimtypeFunction(DreamPlayer* tPlayer) { return makeNumberAssignmentReturn(getActiveHitDataAnimationType(tPlayer)); }
-static AssignmentReturnValue* getHitVarGroundtypeFunction(DreamPlayer* tPlayer) { return makeNumberAssignmentReturn(getActiveHitDataGroundType(tPlayer)); }
-static AssignmentReturnValue* getHitVarAirtypeFunction(DreamPlayer* tPlayer) { return makeNumberAssignmentReturn(getActiveHitDataAirType(tPlayer)); }
+// MUGEN's hit type numbers: 0 none, 1 high, 2 low, 3 trip (the engine's
+// enum has low first: low hits read as 0, never 2, so common1's low get-hit
+// animations, 5000 + animtype + (groundtype = 2) * 10, were never used).
+static int getMugenHitTypeNumber(MugenAttackHeight tHeight) {
+	switch (tHeight) {
+	case MUGEN_ATTACK_HEIGHT_HIGH: return 1;
+	case MUGEN_ATTACK_HEIGHT_LOW: return 2;
+	case MUGEN_ATTACK_HEIGHT_TRIP: return 3;
+	default: return 0;
+	}
+}
+// gethitvar(type): air.type when hit in the air, else ground.type (it was
+// the attack's type: attack, throw or projectile).
+static AssignmentReturnValue* getHitVarTypeFunction(DreamPlayer* tPlayer) { return makeNumberAssignmentReturn(getMugenHitTypeNumber(getPlayerStateType(tPlayer) == MUGEN_STATE_TYPE_AIR ? getActiveHitDataAirType(tPlayer) : getActiveHitDataGroundType(tPlayer))); }
+static AssignmentReturnValue* getHitVarAnimtypeFunction(DreamPlayer* tPlayer) { return makeNumberAssignmentReturn(getPlayerGetHitVarAnimType(tPlayer)); }
+static AssignmentReturnValue* getHitVarGroundtypeFunction(DreamPlayer* tPlayer) { return makeNumberAssignmentReturn(getMugenHitTypeNumber(getActiveHitDataGroundType(tPlayer))); }
+static AssignmentReturnValue* getHitVarAirtypeFunction(DreamPlayer* tPlayer) { return makeNumberAssignmentReturn(getMugenHitTypeNumber(getActiveHitDataAirType(tPlayer))); }
 static AssignmentReturnValue* getHitVarXOffFunction(DreamPlayer* /*tPlayer*/) { return makeFloatAssignmentReturn(0.0); } // deprecated
 static AssignmentReturnValue* getHitVarYOffFunction(DreamPlayer* /*tPlayer*/) { return makeFloatAssignmentReturn(0.0); } // deprecated
 static AssignmentReturnValue* getHitVarXvelFunction(DreamPlayer* tPlayer) { return makeFloatAssignmentReturn(getActiveHitDataVelocityX(tPlayer)); }
@@ -2043,7 +2056,7 @@ static AssignmentReturnValue* getHitVarFallEnvshakeTimeFunction(DreamPlayer* tPl
 static AssignmentReturnValue* getHitVarFallEnvshakeFreqFunction(DreamPlayer* tPlayer) { return makeFloatAssignmentReturn(getActiveHitDataFallEnvironmentShakeFrequency(tPlayer)); }
 static AssignmentReturnValue* getHitVarFallEnvshakeAmplFunction(DreamPlayer* tPlayer) { return makeNumberAssignmentReturn(getActiveHitDataFallEnvironmentShakeAmplitude(tPlayer)); }
 static AssignmentReturnValue* getHitVarFallEnvshakePhaseFunction(DreamPlayer* tPlayer) { return makeFloatAssignmentReturn(getActiveHitDataFallEnvironmentShakePhase(tPlayer)); }
-static AssignmentReturnValue* getHitVarSlidetimeFunction(DreamPlayer* tPlayer) {	return makeBooleanAssignmentReturn(getPlayerSlideTime(tPlayer));}
+static AssignmentReturnValue* getHitVarSlidetimeFunction(DreamPlayer* tPlayer) {	return makeNumberAssignmentReturn(getPlayerSlideTime(tPlayer));} // was a boolean: 1 for any slide time
 static AssignmentReturnValue* getHitVarHitshaketimeFunction(DreamPlayer* tPlayer) { return makeNumberAssignmentReturn(getActiveHitDataPlayerHitShakeTime(tPlayer)); }
 static AssignmentReturnValue* getHitVarHitTimeFunction(DreamPlayer* tPlayer) { return makeNumberAssignmentReturn(getPlayerHitTime(tPlayer));}
 static AssignmentReturnValue* getHitVarHitcountFunction(DreamPlayer* tPlayer) {	return makeNumberAssignmentReturn(getPlayerGetHitVarHitCount(tPlayer));}

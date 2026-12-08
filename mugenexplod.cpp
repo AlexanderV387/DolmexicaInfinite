@@ -383,6 +383,10 @@ static Position getExplodPosition(Explod* e) {
 		break;
 	}
 	p = p + e->mRandomOffset;
+	// ontop: over every other sprite and the stage's front layers, as in
+	// MUGEN (Ikemen's layerno 1); it was read and never used (35 of the
+	// characters tried use it, for flashes and super backgrounds' fronts).
+	if (e->mIsOnTop) return p.xyz(EXPLOD_ON_TOP_Z + e->mPlayer->mRootID * PLAYER_Z_PLAYER_2_OFFSET);
 	return p.xyz(calculateSpriteZFromSpritePriority(e->mSpritePriority, e->mPlayer->mRootID, 1));
 }
 

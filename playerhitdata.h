@@ -554,3 +554,20 @@ void getMatchingHitOverrideStateNoAndForceAir(DreamPlayer* tPlayer, DreamPlayer 
 
 std::string copyOverCleanHitDefAttributeFlag(const char* tSrc);
 MugenAttackClassFlags convertMugenAttackClassToFlag(MugenAttackClass tAttackClass);
+
+int getActiveHitDataPlayer1SpritePriority(DreamPlayer* tPlayer);
+int getActiveHitDataPlayer2SpritePriority(DreamPlayer* tPlayer);
+int isActiveHitDataPlayer1TurningAround(DreamPlayer* tPlayer);
+int getActiveHitDataPlayer1ChangeFaceDirectionRelativeToPlayer2(DreamPlayer* tPlayer);
+int getActiveHitDataKill(DreamPlayer* tPlayer);
+int getActiveHitDataGuardKill(DreamPlayer* tPlayer);
+int getActiveHitDataNumberOfHits(DreamPlayer* tPlayer);
+int getActiveHitDataDownHitTime(DreamPlayer* tPlayer);
+int getActiveHitDataDownBounce(DreamPlayer* tPlayer);
+MugenHitAnimationType getActiveHitDataAirAnimationType(DreamPlayer* tPlayer);
+MugenHitAnimationType getActiveHitDataFallAnimationType(DreamPlayer* tPlayer);
+float getActiveHitDataDownVelocityX(DreamPlayer* tPlayer);
+float getActiveHitDataDownVelocityY(DreamPlayer* tPlayer);
+float getActiveHitDataAirGuardVelocityX(DreamPlayer* tPlayer);
+float getActiveHitDataAirGuardVelocityY(DreamPlayer* tPlayer);
+int isHitDataHittingOnce(const PlayerHitData* tHitData);
