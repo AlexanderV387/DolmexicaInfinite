@@ -282,9 +282,14 @@ void setDreamSuperPausePowerToAdd(DreamPlayer* tPlayer, int tPowerToAdd)
 	addPlayerPower(tPlayer, tPowerToAdd);
 }
 
-void setDreamSuperPausePlayerUnhittability(DreamPlayer* /*tPlayer*/, int tIsUnhittable)
+// The one pausing cannot be hit for the pause and the tick after (it
+// starts the next tick), as in Ikemen.
+void setDreamSuperPausePlayerUnhittability(DreamPlayer* tPlayer, int tIsUnhittable)
 {
 	gPauseControllerData.mSuperPause.mIsSettingPlayerUnhittable = tIsUnhittable;
+	if (!tIsUnhittable) return;
+	const auto duration = gPauseControllerData.mSuperPause.mDuration;
+	tPlayer->mUnhittableTime = duration + (duration > 0 ? 1 : 0);
 }
 
 void setDreamPauseTime(DreamPlayer* /*tPlayer*/, int tTime)

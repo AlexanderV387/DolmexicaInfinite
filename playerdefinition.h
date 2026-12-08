@@ -259,6 +259,7 @@ struct DreamPlayer {
 	int mFallAmountInCombo;
 	int mGetHitVarHitCount;
 	int mGetHitVarGuarded;
+	int mUnhittableTime;
 	// GetHitVars of the last hit, as MUGEN sets them when it lands (see
 	// setPlayerHitGetHitVars): animtype by the state hit, hittime (also the
 	// time until HitOver), ctrltime and slidetime.

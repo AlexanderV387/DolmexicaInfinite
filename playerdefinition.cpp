@@ -442,6 +442,7 @@ static void resetHelperState(DreamPlayer* p) {
 	p->mFallAmountInCombo = 0;
 	p->mGetHitVarHitCount = 0;
 	p->mGetHitVarGuarded = 0;
+	p->mUnhittableTime = 0;
 	p->mGetHitVarAnimType = 0;
 	p->mGetHitVarHitTime = -1;
 	p->mGetHitVarCtrlTime = 0;
@@ -1684,6 +1685,14 @@ static void updatePlayerPhysicsClamp(DreamPlayer* p) {
 
 static void clearPlayerReceivedHits(DreamPlayer* p);
 
+// The hits taken this tick by one that did not run (frozen in a Pause or
+// SuperPause, or slowed down) wait for its next update: they were let go
+// unseen.
+static void clearPlayerReceivedHitsIfUpdated(DreamPlayer* p) {
+	if (!p->mTimeDilatationUpdates) return;
+	clearPlayerReceivedHits(p);
+}
+
 // The updates counted before: a projectile hit by another can be removed in
 // it (its hit animation's end), and the loop read its count after (only
 // with more than one update a frame, the game sped up).
@@ -1710,7 +1719,7 @@ static void updateSingleProjectile(DreamPlayer* p) {
 		updateAfterImage(p);
 		updatePlayerPhysicsClamp(p);
 	}
-	clearPlayerReceivedHits(p);
+	clearPlayerReceivedHitsIfUpdated(p);
 }
 
 static void updateSingleProjectileCB(void* tCaller, void* tData) {
@@ -1904,7 +1913,7 @@ static int updateSinglePlayer(DreamPlayer* p) {
 		updatePlayerDebug(p);
 		updateAutoTurn(p);
 	}
-	clearPlayerReceivedHits(p);
+	clearPlayerReceivedHitsIfUpdated(p);
 
 	list_remove_predicate(&p->mHelpers, updateSinglePlayerCB, NULL);
 	int_map_map(&p->mProjectiles, updateSingleProjectileCB, NULL);
@@ -1986,6 +1995,8 @@ static void updateCameraFollowingFlags(DreamPlayer* p) {
 static int updateSinglePlayerPreStateMachine(DreamPlayer* p) {
 	setProfilingSectionMarkerCurrentFunction();
 
+	// Once a tick, frozen or not (the one pausing is frozen too).
+	if (p->mUnhittableTime > 0) p->mUnhittableTime--;
 	p->mTimeDilatationNow += p->mTimeDilatation;
 	p->mTimeDilatationUpdates = (int)p->mTimeDilatationNow;
 	p->mTimeDilatationNow -= p->mTimeDilatationUpdates;
@@ -3035,7 +3046,6 @@ static void handleReversalDefHit(DreamPlayer* p, DreamPlayer* tOtherPlayer) {
 static int isPlayerHitStillValidAfterReceive(DreamPlayer* tOtherPlayer) {
 	if (!isValidPlayerOrProjectile(tOtherPlayer)) return 0;
 	if (!isInOwnStateMachine(getPlayerRoot(tOtherPlayer)->mRegisteredStateMachine)) return 0;
-	if (isDreamAnyPauseActive()) return 0;
 	return 1;
 }
 
@@ -3161,7 +3171,7 @@ void playerHitCB(void* tData, void* tHitData, int /*tOtherCollisionList*/)
 	if (traceRejects) {
 		if (isPlayerProjectile(otherPlayer) && (!canProjectileHit(otherPlayer) || !isPlayerStateMachineValid(otherPlayer))) rejected = "projectile";
 		else if (!isInOwnStateMachine(getPlayerRoot(otherPlayer)->mRegisteredStateMachine)) rejected = "custom state";
-		else if (isDreamAnyPauseActive()) rejected = "pause";
+		else if (p->mUnhittableTime > 0) rejected = "unhittable";
 		else if (!isReceivedHitDataActive(receivedHitData)) rejected = "hitdata inactive";
 		else if (!checkActiveHitDefAttributeSlots(p, otherPlayer)) rejected = "nothitby/hitby";
 		else if (isIgnoredBecauseOfHitOverride(p, otherPlayer)) rejected = "hitoverride";
@@ -3176,7 +3186,10 @@ void playerHitCB(void* tData, void* tHitData, int /*tOtherCollisionList*/)
 	if (isPlayerProjectile(p) && (!isPlayerProjectile(otherPlayer) || !isPlayerStateMachineValid(p))) return;
 	if (isPlayerProjectile(otherPlayer) && (!canProjectileHit(otherPlayer) || !isPlayerStateMachineValid(otherPlayer))) return;
 	if (!isInOwnStateMachine(getPlayerRoot(otherPlayer)->mRegisteredStateMachine)) return;
-	if (isDreamAnyPauseActive()) return;
+	// Hits land during a Pause or SuperPause too, as in MUGEN (one moving
+	// in its movetime hits the frozen one); only the one a SuperPause makes
+	// unhittable is not hit.
+	if (p->mUnhittableTime > 0) return;
 
 	if (!isReceivedHitDataActive(receivedHitData)) return;
 	if (!checkActiveHitDefAttributeSlots(p, otherPlayer)) return;
