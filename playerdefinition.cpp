@@ -933,6 +933,74 @@ static void resetPlayerVariables(DreamPlayer* p) {
 }
 
 static void forceUnpausePlayer(DreamPlayer* p);
+static void removePlayerBindingInternal(DreamPlayer* tPlayer);
+
+// What a round's start clears, as in MUGEN 1.1 (Ikemen's clearState and
+// prepareNextRound): the multipliers set by AttackMulSet and DefenceMulSet
+// (in MUGEN a round-1 AttackMulSet 3 no longer counts in round 2; here the
+// round-2 hit did 86 instead of 57), targets, binds, the active HitDef,
+// the get-hit and move-hit state, PalFX, AfterImage and system variables.
+static void resetPlayerRoundSystemState(DreamPlayer* p) {
+	p->mAttackMultiplier = 1;
+	p->mDefenseMultiplier = 1;
+	p->mSuperDefenseMultiplier = 1;
+	p->mFallDefenseMultiplier = 1;
+
+	dropPlayerTargets(p, -1, 0);
+	removePlayerBindingInternal(p);
+	setHitDataInactive(p);
+
+	p->mIsHitOver = 1;
+	p->mIsHitOverridden = 0;
+	p->mIsFalling = 0;
+	p->mCanRecoverFromFall = 0;
+	p->mIsHitShakeActive = 0;
+	p->mHitShakeNow = 0;
+	p->mHitShakeDuration = 0;
+	p->mIsHitOverWaitActive = 0;
+	p->mHitOverNow = 0;
+	p->mHitOverDuration = 0;
+	p->mIsLyingDown = 0;
+	p->mLyingDownTime = 0;
+	p->mHitCount = 0;
+	p->mFallAmountInCombo = 0;
+	p->mGetHitVarHitCount = 0;
+	p->mGetHitVarGuarded = 0;
+	p->mUnhittableTime = 0;
+	p->mIsTakingGuardKOHit = 0;
+	p->mGetHitVarAnimType = 0;
+	p->mGetHitVarHitTime = -1;
+	p->mGetHitVarCtrlTime = 0;
+	p->mGetHitVarSlideTime = 0;
+	p->mHitDefContacts.clear();
+	p->mIsBeingJuggled = 0;
+	p->mAirJugglePoints = p->mHeader->mFiles.mConstants.mHeader.mAirJugglePoints;
+	p->mJuggleLeftByAttacker.clear();
+	p->mJuggleChargedStateChange = -1;
+	p->mRecoverTime = 0;
+	p->mRecoverTimeSinceHitPause = 0;
+	p->mIsGuardingInternally = 0;
+
+	p->mMoveReversed = 0;
+	p->mMoveHit = 0;
+	p->mMoveGuarded = 0;
+	p->mMoveContactCounter = 0;
+	p->mWereMoveCountersJustSet = 0;
+	p->mLastHitGuarded = 0;
+	p->mHasLastContactProjectile = 0;
+
+	p->mIsAngleActive = 0;
+	p->mAngle = 0;
+	p->mTempScale = Vector2D(1, 1);
+
+	removeMugenAnimationPaletteEffectIfExists(p->mAnimationElement);
+	removePlayerAfterImage(p);
+	initPlayerAfterImage(p);
+
+	// The system variables too (Ikemen's sysVarRangeSet over all of them).
+	memset(p->mSystemVars, 0, sizeof p->mSystemVars);
+	memset(p->mSystemFloatVars, 0, sizeof p->mSystemFloatVars);
+}
 
 static void resetSinglePlayer(DreamPlayer* p) {
 	p->mIsAlive = 1;
@@ -961,6 +1029,7 @@ static void resetSinglePlayer(DreamPlayer* p) {
 	clearPlayerHitOverrides(p);
 	p->mCornerPushOffset = 0;
 	resetDreamRegisteredStateMachineControllerPersistence(p->mRegisteredStateMachine);
+	resetPlayerRoundSystemState(p);
 }
 
 void resetPlayers()
