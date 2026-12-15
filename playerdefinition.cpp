@@ -2580,18 +2580,20 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 	const int wasFacingRightBeforeHit = getPlayerIsFacingRight(p);
 	copyHitDataToActive(p, tHitData);
 
+	// p2facing: 1 faces the attacker, -1 away; 0 (the default) leaves the
+	// one hit as it was, as in MUGEN 1.1 (measured: KFM hit from behind
+	// keeps his back to the attacker through 5000 and 5001) and Ikemen. It
+	// always turned him to face the attacker.
 	const auto player2ChangeFaceDirectionRelativeToPlayer1 = getActiveHitDataPlayer2ChangeFaceDirectionRelativeToPlayer1(p);
-	if (player2ChangeFaceDirectionRelativeToPlayer1) {
-		if (player2ChangeFaceDirectionRelativeToPlayer1 > 0) {
-			setPlayerIsFacingRight(p, !getActiveHitDataIsFacingRight(p));
-		}
-		else {
-			setPlayerIsFacingRight(p, getActiveHitDataIsFacingRight(p));
-		}
-	}
-	else {
+	if (player2ChangeFaceDirectionRelativeToPlayer1 > 0) {
 		setPlayerIsFacingRight(p, !getActiveHitDataIsFacingRight(p));
 	}
+	else if (player2ChangeFaceDirectionRelativeToPlayer1 < 0) {
+		setPlayerIsFacingRight(p, getActiveHitDataIsFacingRight(p));
+	}
+	// Hit with its back to the attacker (facing the way the attacker
+	// faces now).
+	const int isHitFromBehind = getPlayerIsFacingRight(p) == getPlayerIsFacingRight(tOtherPlayer);
 
 	if (getPlayerUnguardableFlag(tOtherPlayer) || (isPlayerGuarding(p) && !checkPlayerHitGuardFlagsAndReturnIfGuardable(p, getActiveHitDataGuardFlag(p)))) {
 		setPlayerUnguarding(p);
@@ -2668,6 +2670,21 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 		controlTime = getActiveHitDataGroundHitTime(p);
 	}
 	p->mIsFalling = p->mIsFalling && !getActiveHitDataForceNoFall(p);
+	// The hit's x velocities are meant for one facing the attacker (back,
+	// away from it): hit from behind, they still send it away from the
+	// attacker. And, as in MUGEN (kept by Ikemen), a high hit from behind
+	// plays the low get-hit animation and a low one the high.
+	if (isHitFromBehind) {
+		p->mActiveHitData.mVelocity.x *= -1;
+		p->mActiveHitData.mFallVelocity.x *= -1;
+		auto swapHeight = [](MugenAttackHeight tHeight) {
+			if (tHeight == MUGEN_ATTACK_HEIGHT_HIGH) return MUGEN_ATTACK_HEIGHT_LOW;
+			if (tHeight == MUGEN_ATTACK_HEIGHT_LOW) return MUGEN_ATTACK_HEIGHT_HIGH;
+			return tHeight;
+		};
+		p->mActiveHitData.mGroundType = swapHeight(p->mActiveHitData.mGroundType);
+		p->mActiveHitData.mAirType = swapHeight(p->mActiveHitData.mAirType);
+	}
 	p->mGetHitVarHitTime = std::max(0, hitTime);
 	p->mGetHitVarCtrlTime = controlTime;
 	p->mGetHitVarSlideTime = isPlayerGuarding(p) ? getActiveHitDataGuardSlideTime(p) : getActiveHitDataGroundSlideTime(p);

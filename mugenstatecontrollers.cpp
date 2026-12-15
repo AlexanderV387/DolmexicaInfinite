@@ -3868,14 +3868,16 @@ static int handleStateTypeSet(DreamMugenStateController* tController, DreamPlaye
 static int handleHitVelocitySetting(DreamMugenStateController* tController, DreamPlayer* tPlayer) {
 	Set2DPhysicsController* e = (Set2DPhysicsController*)tController->mData;
 
-	if (e->mIsSettingX) {
-		float x = evaluateDreamAssignmentAndReturnAsFloat(&e->x, tPlayer);
-		setActiveHitDataVelocityX(tPlayer, x, getActiveStateMachineCoordinateP());
+	// x and y say whether to take that part of the hit's velocity, as in
+	// MUGEN and Ikemen: the velocity is set from the hit, the hit is left
+	// as it was. Their values became the hit's velocity (GetHitVar(xvel)
+	// read 1 after common1's guard state).
+	if (e->mIsSettingX && evaluateDreamAssignmentAndReturnAsFloat(&e->x, tPlayer) != 0) {
+		setPlayerVelocityX(tPlayer, getActiveHitDataVelocityX(tPlayer), getPlayerCoordinateP(tPlayer));
 	}
 
-	if (e->mIsSettingY) {
-		float y = evaluateDreamAssignmentAndReturnAsFloat(&e->y, tPlayer);
-		setActiveHitDataVelocityY(tPlayer, y, getActiveStateMachineCoordinateP());
+	if (e->mIsSettingY && evaluateDreamAssignmentAndReturnAsFloat(&e->y, tPlayer) != 0) {
+		setPlayerVelocityY(tPlayer, getActiveHitDataVelocityY(tPlayer), getPlayerCoordinateP(tPlayer));
 	}
 
 	return 0;
