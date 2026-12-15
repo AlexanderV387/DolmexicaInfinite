@@ -1792,11 +1792,16 @@ static void updatePlayerHitOver(DreamPlayer* p) {
 	}
 }
 
+// The shake ends as the attacker's hitpause does (both set as the hit is
+// taken, before the states run): MUGEN's pausetime = 12,12 leaves the two
+// frozen 12 ticks and the one hit in 5001 the tick the attacker moves again
+// (Ikemen's hitshaketime, counted down after the states). Ended a tick
+// later, the one hit got up a tick after MUGEN: a tick more to combo on.
 static void updatePlayerHitShake(DreamPlayer* p) {
 	if (!p->mIsHitShakeActive) return;
 
 	p->mHitShakeNow++;
-	if (p->mHitShakeNow > p->mHitShakeDuration) {
+	if (p->mHitShakeNow >= p->mHitShakeDuration) {
 		setPlayerHitShakeOver(p);
 	}
 }
