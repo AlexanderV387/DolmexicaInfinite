@@ -3154,6 +3154,17 @@ static void handleReversalDefHit(DreamPlayer* p, DreamPlayer* tOtherPlayer) {
 	const auto hitPauseDuration = getReversalDefPlayer1PauseTime(p);
 	const auto hitShakeDuration = getReversalDefPlayer2PauseTime(p);
 
+	// p2facing, the sprite priorities and getpower (below), as MUGEN 1.1
+	// does them on a reversal (measured: getpower 100 gave the one
+	// reversing 100 power, givepower gave the other nothing; p2facing -1
+	// turned the other to face the way the one reversing faces). They were
+	// not read. Before the new states, whose own sprpriority wins.
+	setPlayerSpritePriority(p, getReversalDefPlayer1SpritePriority(p));
+	setPlayerSpritePriority(tOtherPlayer, getReversalDefPlayer2SpritePriority(p));
+	const int p2Facing = getReversalDefPlayer2Facing(p);
+	if (p2Facing > 0) setPlayerIsFacingRight(tOtherPlayer, !getPlayerIsFacingRight(p));
+	else if (p2Facing < 0) setPlayerIsFacingRight(tOtherPlayer, getPlayerIsFacingRight(p));
+
 	if (hasReversalDefP2StateNo(p)) {
 		changePlayerStateToOtherPlayerStateMachine(tOtherPlayer, p, getReversalDefP2StateNo(p));
 	}
@@ -3170,6 +3181,7 @@ static void handleReversalDefHit(DreamPlayer* p, DreamPlayer* tOtherPlayer) {
 	const int isOtherStillThere = isGeneralPlayer(tOtherPlayer);
 
 	playPlayerHitSound(p, getReversalDefHitSound);
+	addPlayerPower(p, getReversalDefGetPower(p));
 	if (isOtherStillThere) {
 		playPlayerHitSpark(p, tOtherPlayer, p, isReversalDefSparkInPlayerFile(p), getReversalDefSparkNumber(p), getActiveHitDataSparkXY(p) + getReversalDefSparkXY(p));
 		addPlayerAsActiveTarget(p, tOtherPlayer);

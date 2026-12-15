@@ -1851,6 +1851,10 @@ typedef struct {
 	DreamMugenAssignment* mP1StateNo;
 	int mHasP2StateNo;
 	DreamMugenAssignment* mP2StateNo;
+	DreamMugenAssignment* mP2Facing;
+	DreamMugenAssignment* mGetPower;
+	DreamMugenAssignment* mP1SpritePriority;
+	DreamMugenAssignment* mP2SpritePriority;
 } ReversalDefinitionController;
 
 static void parseReversalDefinitionController(DreamMugenStateController* tController, MugenDefScriptGroup* tGroup) {
@@ -1863,6 +1867,10 @@ static void parseReversalDefinitionController(DreamMugenStateController* tContro
 	fetchAssignmentFromGroupAndReturnWhetherItExistsDefaultString("hitsound", tGroup, &e->mHitSound);
 	e->mHasP1StateNo = fetchDreamAssignmentFromGroupAndReturnWhetherItExists("p1stateno", tGroup, &e->mP1StateNo);
 	e->mHasP2StateNo = fetchDreamAssignmentFromGroupAndReturnWhetherItExists("p2stateno", tGroup, &e->mP2StateNo);
+	fetchAssignmentFromGroupAndReturnWhetherItExistsDefaultString("p2facing", tGroup, &e->mP2Facing, "0");
+	fetchAssignmentFromGroupAndReturnWhetherItExistsDefaultString("getpower", tGroup, &e->mGetPower, "0");
+	fetchAssignmentFromGroupAndReturnWhetherItExistsDefaultString("p1sprpriority", tGroup, &e->mP1SpritePriority, "1");
+	fetchAssignmentFromGroupAndReturnWhetherItExistsDefaultString("p2sprpriority", tGroup, &e->mP2SpritePriority, "0");
 
 	tController->mType = MUGEN_STATE_CONTROLLER_TYPE_REVERSAL_DEFINITION;
 	tController->mData = e;
@@ -1876,6 +1884,10 @@ static void unloadReversalDefinitionController(DreamMugenStateController* tContr
 	destroyDreamMugenAssignment(e->mSparkNumber);
 	destroyDreamMugenAssignment(e->mSparkXY);
 	destroyDreamMugenAssignment(e->mHitSound);
+	destroyDreamMugenAssignment(e->mP2Facing);
+	destroyDreamMugenAssignment(e->mGetPower);
+	destroyDreamMugenAssignment(e->mP1SpritePriority);
+	destroyDreamMugenAssignment(e->mP2SpritePriority);
 	if (e->mHasP1StateNo) {
 		destroyDreamMugenAssignment(e->mP1StateNo);
 	}
@@ -4960,6 +4972,12 @@ static int handleReversalDefinition(DreamMugenStateController* tController, Drea
 	else {
 		setReversalDefP2StateNo(tPlayer, 0);
 	}
+	int p2Facing, getPower, p1SpritePriority, p2SpritePriority;
+	evaluateDreamAssignmentAndReturnAsOneIntegerWithDefaultValue(&e->mP2Facing, tPlayer, &p2Facing, 0);
+	evaluateDreamAssignmentAndReturnAsOneIntegerWithDefaultValue(&e->mGetPower, tPlayer, &getPower, 0);
+	evaluateDreamAssignmentAndReturnAsOneIntegerWithDefaultValue(&e->mP1SpritePriority, tPlayer, &p1SpritePriority, 1);
+	evaluateDreamAssignmentAndReturnAsOneIntegerWithDefaultValue(&e->mP2SpritePriority, tPlayer, &p2SpritePriority, 0);
+	setReversalDefFacingPowerAndSpritePriorities(tPlayer, p2Facing, getPower, p1SpritePriority, p2SpritePriority);
 
 	return 0;
 }

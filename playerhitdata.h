@@ -90,6 +90,11 @@ typedef struct {
 	int mPlayer1StateNumber;
 	int mHasPlayer2StateNumber;
 	int mPlayer2StateNumber;
+
+	int mPlayer2Facing;
+	int mGetPower;
+	int mPlayer1SpritePriority;
+	int mPlayer2SpritePriority;
 } ReversalDef;
 
 typedef struct {
@@ -545,6 +550,11 @@ void setReversalDefP1StateNo(DreamPlayer* tPlayer, int hasP1StateNo, int p1State
 int hasReversalDefP2StateNo(DreamPlayer* tPlayer);
 int getReversalDefP2StateNo(DreamPlayer* tPlayer);
 void setReversalDefP2StateNo(DreamPlayer* tPlayer, int hasP2StateNo, int p2StateNo = 0);
+void setReversalDefFacingPowerAndSpritePriorities(DreamPlayer* tPlayer, int tP2Facing, int tGetPower, int tP1SpritePriority, int tP2SpritePriority);
+int getReversalDefPlayer2Facing(DreamPlayer* tPlayer);
+int getReversalDefGetPower(DreamPlayer* tPlayer);
+int getReversalDefPlayer1SpritePriority(DreamPlayer* tPlayer);
+int getReversalDefPlayer2SpritePriority(DreamPlayer* tPlayer);
 
 void setPlayerHitOverride(DreamPlayer* tPlayer, DreamMugenStateTypeFlags tStateTypeFlags, const std::vector<std::pair<MugenAttackClassFlags, MugenAttackType>>& tAttackClassTypePairs, int tStateNo, int tSlot, int tDuration, int tDoesForceAir);
 

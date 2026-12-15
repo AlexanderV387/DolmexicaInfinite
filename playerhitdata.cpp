@@ -1861,6 +1861,21 @@ void setReversalDefP2StateNo(DreamPlayer* tPlayer, int hasP2StateNo, int p2State
 	e->mReversalDef.mPlayer2StateNumber = p2StateNo;
 }
 
+void setReversalDefFacingPowerAndSpritePriorities(DreamPlayer* tPlayer, int tP2Facing, int tGetPower, int tP1SpritePriority, int tP2SpritePriority)
+{
+	assert(isGeneralPlayer(tPlayer));
+	ReversalDef& e = tPlayer->mPassiveHitData.mReversalDef;
+	e.mPlayer2Facing = tP2Facing;
+	e.mGetPower = tGetPower;
+	e.mPlayer1SpritePriority = tP1SpritePriority;
+	e.mPlayer2SpritePriority = tP2SpritePriority;
+}
+
+int getReversalDefPlayer2Facing(DreamPlayer* tPlayer) { assert(isGeneralPlayer(tPlayer)); return tPlayer->mPassiveHitData.mReversalDef.mPlayer2Facing; }
+int getReversalDefGetPower(DreamPlayer* tPlayer) { assert(isGeneralPlayer(tPlayer)); return tPlayer->mPassiveHitData.mReversalDef.mGetPower; }
+int getReversalDefPlayer1SpritePriority(DreamPlayer* tPlayer) { assert(isGeneralPlayer(tPlayer)); return tPlayer->mPassiveHitData.mReversalDef.mPlayer1SpritePriority; }
+int getReversalDefPlayer2SpritePriority(DreamPlayer* tPlayer) { assert(isGeneralPlayer(tPlayer)); return tPlayer->mPassiveHitData.mReversalDef.mPlayer2SpritePriority; }
+
 void setPlayerHitOverride(DreamPlayer* tPlayer, DreamMugenStateTypeFlags tStateTypeFlags, const std::vector<std::pair<MugenAttackClassFlags, MugenAttackType>>& tAttackClassTypePairs, int tStateNo, int tSlot, int tDuration, int tDoesForceAir)
 {
 	assert(isGeneralPlayer(tPlayer));
