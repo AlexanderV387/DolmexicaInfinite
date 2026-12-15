@@ -5191,6 +5191,18 @@ static int handleAfterImageTime(DreamMugenStateController* tController, DreamPla
 	return 0;
 }
 
+// Simulator: DOLMEXICA_CLIPDUMP prints P1's clipboard parameters each time
+// they are set, for the comparison with MUGEN 1.1's (both taken at the
+// same point of P1's states; a new line on each DisplayToClipboard).
+static int gIsClipboardDumpStarting = 0;
+static void dumpClipboardForComparison(DreamPlayer* tPlayer, const std::string& tParameters) {
+	static int isActive = -1;
+	if (isActive < 0) isActive = getenv("DOLMEXICA_CLIPDUMP") ? 1 : 0;
+	if (!isActive || tPlayer != getRootPlayer(0)) return;
+	fprintf(stderr, "%s%s", gIsClipboardDumpStarting ? "\nclip " : " , ", tParameters.c_str());
+	gIsClipboardDumpStarting = 0;
+}
+
 static int handleAppendToClipboardController(DreamMugenStateController* tController, DreamPlayer* tPlayer) {
 #ifdef __3DS__
 	// [3DS] The clipboard (debug text) is never shown: its text, formatted
@@ -5206,6 +5218,7 @@ static int handleAppendToClipboardController(DreamMugenStateController* tControl
 	if (e->mParams) evaluateDreamAssignmentAndReturnAsString(parameterString, &e->mParams, tPlayer);
 
 	addClipboardLineFormatString(formatString.data(), parameterString.data());
+	dumpClipboardForComparison(tPlayer, parameterString);
 
 	return 0;
 }
@@ -5258,6 +5271,7 @@ static int handleClearClipboardController() {
 }
 
 static int handleDisplayToClipboardController(DreamMugenStateController* tController, DreamPlayer* tPlayer) {
+	gIsClipboardDumpStarting = 1;
 	clearClipboard();
 	handleAppendToClipboardController(tController, tPlayer);
 	
@@ -5809,7 +5823,7 @@ void angleAddParseFunction(DreamMugenStateController* tController, MugenDefScrip
 void angleDrawParseFunction(DreamMugenStateController* tController, MugenDefScriptGroup* tGroup) { parseAngleDrawController(tController, tGroup); }
 void angleMulParseFunction(DreamMugenStateController* tController, MugenDefScriptGroup* tGroup) { parseSingleRequiredValueController(tController, tGroup, MUGEN_STATE_CONTROLLER_TYPE_MUL_ANGLE); }
 void angleSetParseFunction(DreamMugenStateController* tController, MugenDefScriptGroup* tGroup) { parseSingleRequiredValueController(tController, tGroup, MUGEN_STATE_CONTROLLER_TYPE_SET_ANGLE); }
-void appendToClipboardParseFunction(DreamMugenStateController* tController, MugenDefScriptGroup* tGroup) { parseClipboardController(tController, tGroup, MUGEN_STATE_CONTROLLER_TYPE_DISPLAY_TO_CLIPBOARD); }
+void appendToClipboardParseFunction(DreamMugenStateController* tController, MugenDefScriptGroup* tGroup) { parseClipboardController(tController, tGroup, MUGEN_STATE_CONTROLLER_TYPE_APPEND_TO_CLIPBOARD); }
 void assertSpecialParseFunction(DreamMugenStateController* tController, MugenDefScriptGroup* tGroup) { parseSpecialAssertController(tController, tGroup); }
 void attackDistParseFunction(DreamMugenStateController* tController, MugenDefScriptGroup* tGroup) { parseSingleRequiredValueController(tController, tGroup, MUGEN_STATE_CONTROLLER_TYPE_SET_ATTACK_DISTANCE); }
 void attackMulSetParseFunction(DreamMugenStateController* tController, MugenDefScriptGroup* tGroup) { parseSingleRequiredValueController(tController, tGroup, MUGEN_STATE_CONTROLLER_TYPE_SET_ATTACK_MULTIPLIER); }
