@@ -257,6 +257,13 @@ static void updateSingleStateMachineByReference(RegisteredMugenStateMachine* tRe
 	gStateMachineUpdateDepth++;
 	assert(tRegisteredState->mIsInStoryMode || !isPlayerProjectile(tRegisteredState->mPlayer));
 
+	// As in MUGEN (and Ikemen), a player's time in its state goes on after
+	// its states have run, not before: the others see it a tick on once it
+	// has run (Kung Fu Man's "enemy,time" a tick behind MUGEN's every tick),
+	// and the tick a hit is made counts before that hit's pause (his 210
+	// frozen at time 9, not 8). Story mode's machines as they were: before.
+	const int isCountedAfter = !tRegisteredState->mIsInStoryMode;
+	const int isNestedInItself = tRegisteredState->mIsBeingProcessed;
 	const auto isHitPaused = isStateMachineInHitPause(tRegisteredState);
 	if (!isHitPaused) {
 		if (tRegisteredState->mHasPendingStateChange) {
@@ -267,7 +274,7 @@ static void updateSingleStateMachineByReference(RegisteredMugenStateMachine* tRe
 			// Put in this state by another player's TargetState: it starts now, at 0.
 			applyRegisteredStateMachineStateInit(tRegisteredState);
 		}
-		else if (tDoesIncrementTimeInState) {
+		else if (tDoesIncrementTimeInState && !isCountedAfter) {
 			tRegisteredState->mTimeInState++;
 		}
 		if (!tRegisteredState->mIsInStoryMode && tRegisteredState->mPlayer && isPlayer(tRegisteredState->mPlayer)) {
@@ -306,7 +313,14 @@ static void updateSingleStateMachineByReference(RegisteredMugenStateMachine* tRe
 	applyHardcodedPendingState(tRegisteredState, changesBefore);
 	updateSingleState(tRegisteredState, tRegisteredState->mState, 0, isHitPaused);
 #endif
-	tRegisteredState->mIsBeingProcessed = 0;
+	tRegisteredState->mIsBeingProcessed = isNestedInItself;
+
+	// Its time goes on now (see above): only in its outermost update, and
+	// for one from outside its turn (a hit's state, run at once) as its turn
+	// comes or at once if it is over (see updateDreamSingleStateMachineByID).
+	if (isCountedAfter && !isNestedInItself && !isHitPaused && tDoesIncrementTimeInState) {
+		tRegisteredState->mTimeInState++;
+	}
 
 	// [Compatibility] A character (not a helper) left in a state it does not
 	// have, standing or crouching: nothing there takes it out (in MUGEN it
@@ -351,6 +365,13 @@ void setDreamStateHandlerTickStart()
 	gStateHandlerTickPhase = STATE_HANDLER_BEFORE;
 }
 
+// Run from outside its turn (a hit's state, at once), its time goes on as
+// it would have after its turn: then, or at once if the turn is over.
+static void countStateMachineTimeAfterOutsideUpdate(RegisteredMugenStateMachine* e) {
+	if (e->mIsInStoryMode || e->mIsPaused || isStateMachineInHitPause(e)) return;
+	e->mTimeInState++;
+}
+
 static void updateSingleStateMachine(void* tCaller, RegisteredMugenStateMachine& tData) {
 	(void)tCaller;
 	setProfilingSectionMarkerCurrentFunction();
@@ -365,6 +386,7 @@ static void updateSingleStateMachine(void* tCaller, RegisteredMugenStateMachine&
 		}
 		else {
 			registeredState->mWasUpdatedOutsideHandler = 0;
+			countStateMachineTimeAfterOutsideUpdate(registeredState);
 		}
 	}
 	moveStateMachinePlayer(registeredState);
@@ -416,9 +438,10 @@ static void updateStateHandler(void* tData) {
 		e.mHasRunThisTick = 1;
 		if (e.mWasUpdatedOutsideHandler) {
 			e.mWasUpdatedOutsideHandler = 0;
+			countStateMachineTimeAfterOutsideUpdate(&e);
 		}
 		else {
-			updateSingleStateMachineByReference(&e, 0);
+			updateSingleStateMachineByReference(&e, 1);
 		}
 		moveStateMachinePlayer(&e);
 	}
@@ -633,7 +656,6 @@ static void applyRegisteredStateMachineStateChange(RegisteredMugenStateMachine* 
 		setPlayerMoveHitReset(e->mPlayer);
 		resetPlayerHitCount(e->mPlayer);
 		setHitDataInactive(e->mPlayer);
-		setPlayerPositionUnfrozen(e->mPlayer);
 		return;
 	}
 
@@ -713,8 +735,6 @@ static void applyRegisteredStateMachineStateInit(RegisteredMugenStateMachine* e)
 		int spritePriority = evaluateDreamAssignmentAndReturnAsInteger(&newState->mSpritePriority, e->mPlayer);
 		setPlayerSpritePriority(e->mPlayer, spritePriority);
 	}
-	
-	setPlayerPositionUnfrozen(e->mPlayer);
 }
 
 static int isDeferringStateMachineStateChange(RegisteredMugenStateMachine* e) {
@@ -808,10 +828,16 @@ void setDreamHandledStateMachineSpeed(RegisteredMugenStateMachine* e, float tSpe
 
 void updateDreamSingleStateMachineByID(RegisteredMugenStateMachine* e, int tDoesIncrementTimeInState) {
 	assert(stl_map_contains(gMugenStateHandlerData.mRegisteredStates, e->mID));
+	const int isNestedInItself = e->mIsBeingProcessed;
 	updateSingleStateMachineByReference(e, tDoesIncrementTimeInState);
 	if (gStateHandlerTickPhase == STATE_HANDLER_BEFORE) e->mWasUpdatedOutsideHandler = 1;
 	else if (gStateHandlerTickPhase == STATE_HANDLER_RUNNING) e->mWasUpdatedOutsideHandler = !e->mHasRunThisTick;
 	else e->mWasUpdatedOutsideHandler = 0;
+	// From inside its own states the update it is in counts it; with its
+	// turn to come, the turn does.
+	if (!tDoesIncrementTimeInState && !isNestedInItself && !e->mWasUpdatedOutsideHandler) {
+		countStateMachineTimeAfterOutsideUpdate(e);
+	}
 }
 
 void setDreamSingleStateMachineToUpdateAgainByID(RegisteredMugenStateMachine* e)

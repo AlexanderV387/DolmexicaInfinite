@@ -511,10 +511,10 @@ static void loadMugenConstantsMovementData(DreamMugenConstantsMovementData* tMov
 	tMovementData->mStandFiction = getMugenDefFloatOrDefault(tScript, "movement", "stand.friction", 0.85f);
 	tMovementData->mCrouchFriction = getMugenDefFloatOrDefault(tScript, "movement", "crouch.friction", 0.82f);
 	tMovementData->mStandFrictionThreshold = getMugenDefFloatOrDefault(tScript, "movement", "stand.friction.threshold", 2);
-	tMovementData->mCrouchFrictionThreshold = getMugenDefFloatOrDefault(tScript, "movement", "crouch.friction.threshold", 0.05f);
+	tMovementData->mCrouchFrictionThreshold = getMugenDefFloatOrDefault(tScript, "movement", "crouch.friction.threshold", 0);   // MUGEN 1.1's default, measured (as Ikemen's)
 	tMovementData->mJumpChangeAnimThreshold = getMugenDefFloatOrDefault(tScript, "movement", "jump.changeanim.threshold", INF);
 
-	tMovementData->mAirGetHitGroundLevelY = getMugenDefIntegerOrDefault(tScript, "movement", "air.gethit.groundlevel", 25);
+	tMovementData->mAirGetHitGroundLevelY = getMugenDefIntegerOrDefault(tScript, "movement", "air.gethit.groundlevel", 10);   // MUGEN 1.1's default, measured (Dolmexica's Kung Fu Man has none: fell to 5100 at 11.89, 25 was 3 ticks late)
 	tMovementData->mAirGetHitGroundRecoveryGroundYTheshold = getMugenDefIntegerOrDefault(tScript, "movement", "air.gethit.groundrecover.ground.threshold", -20);
 	tMovementData->mAirGetHitGroundRecoveryGroundGoundLevelY = getMugenDefIntegerOrDefault(tScript, "movement", "air.gethit.groundrecover.groundlevel", 10);
 	tMovementData->mAirGetHitAirRecoveryVelocityYThreshold = getMugenDefFloatOrDefault(tScript, "movement", "air.gethit.airrecover.threshold", -1);

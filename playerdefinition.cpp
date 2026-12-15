@@ -420,6 +420,9 @@ static void resetHelperState(DreamPlayer* p) {
 
 	p->mCheeseWinFlag = 0;
 	p->mSuicideWinFlag = 0;
+	p->mPendingHitDamage = 0;
+	p->mPendingHitDamageRootID = 0;
+	p->mIsPendingHitDamageGuardKO = 0;
 
 	p->mDefenseMultiplier = 1;
 	p->mSuperDefenseMultiplier = 1;
@@ -433,6 +436,7 @@ static void resetHelperState(DreamPlayer* p) {
 	p->mIsHitPauseOnlyShake = 0;
 	p->mHitPauseNow = 0;
 	p->mHitPauseDuration = 0;
+	p->mHitPauseCountedGameTime = -1;
 	p->mMoveContactCounter = 0;
 
 	p->mSuperMoveTime = 0;
@@ -941,6 +945,8 @@ static void removePlayerBindingInternal(DreamPlayer* tPlayer);
 // round-2 hit did 86 instead of 57), targets, binds, the active HitDef,
 // the get-hit and move-hit state, PalFX, AfterImage and system variables.
 static void resetPlayerRoundSystemState(DreamPlayer* p) {
+	p->mPendingHitDamage = 0;
+	p->mIsPendingHitDamageGuardKO = 0;
 	p->mAttackMultiplier = 1;
 	p->mDefenseMultiplier = 1;
 	p->mSuperDefenseMultiplier = 1;
@@ -1230,6 +1236,7 @@ void autoTurnPlayerOnStateChange(DreamPlayer* p)
 	autoTurnPlayer(p);
 }
 
+// One whose physics is not run after its states (see updatePlayerPhysicsAfterStates).
 static void updatePositionFreeze(DreamPlayer* p) {
 	if (p->mIsFrozen) {
 		Position* pos = getHandledPhysicsPositionReference(p->mPhysicsElement);
@@ -1295,6 +1302,7 @@ static void updateHitPause(DreamPlayer* p) {
 		return;
 	}
 	
+	if (p->mHitPauseCountedGameTime == getDreamGameTime()) return;
 	p->mHitPauseNow++;
 	if (p->mHitPauseNow >= p->mHitPauseDuration) {
 		setPlayerUnHitPaused(p);
@@ -1681,6 +1689,7 @@ static void updateStageBorderPost(DreamPlayer* p) {
 }
 
 static void updatePlayerReceivedHits(DreamPlayer* p);
+static void setPlayerAttackerHitPaused(DreamPlayer* p, int tDuration);
 
 static void updateStageBorderPre(DreamPlayer* p) {
 	if (!p->mIsBoundToScreenForTick || !p->mIsBoundToScreenForever) {
@@ -1733,10 +1742,25 @@ static void updateReflection(DreamPlayer* p) {
 // tick. New Kyouki pulls himself back to his hit-taking helper if more than
 // 5 pixels apart, the helper following him: moved later, every dash of his
 // (30 pixels a tick into a grab) was pulled back to where he started.
+static void applyPlayerPendingHitDamage(DreamPlayer* p);
+
 void updatePlayerPhysicsAfterStates(DreamPlayer* p)
 {
 	if (!isPlayer(p) || isPlayerDestroyed(p) || isPlayerProjectile(p)) return;
+	applyPlayerPendingHitDamage(p);
 	if (!p->mPhysicsElement->mIsUpdatedByOwner) return;
+	// PosFreeze: its velocity does not move it this tick, as in MUGEN (and
+	// Ikemen's posUpdate); what its states set (PosSet, PosAdd) stays, as
+	// does a PosFreeze from the state it left this tick (common1's 5100 into
+	// 5101: Kung Fu Man bounced a tick early, from 3 pixels further).
+	if (p->mIsFrozen) {
+		Position* pos = getHandledPhysicsPositionReference(p->mPhysicsElement);
+		const Position before = *pos;
+		updateHandledPhysicsNow(p->mPhysicsElement);
+		*pos = before;
+		p->mIsFrozen = 0;
+		return;
+	}
 	updateHandledPhysicsNow(p->mPhysicsElement);
 }
 
@@ -2915,7 +2939,7 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 			else setPlayerMoveHit(tOtherPlayer);
 			setPlayerMoveContactCounterActive(tOtherPlayer);
 			addPlayerPower(tOtherPlayer, powerUp2);
-			if (hitPauseDuration) setPlayerHitPaused(tOtherPlayer, hitPauseDuration);
+			if (hitPauseDuration) setPlayerAttackerHitPaused(tOtherPlayer, hitPauseDuration);
 		}
 		addPlayerPower(root, powerUp1);
 		return;
@@ -2935,8 +2959,14 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 	// being hit (a HitOverride into another kind of state takes none). It
 	// went to the root: characters whose parts take the hits and pass it on
 	// themselves (Galactus' fist, with LifeAdd) took it twice.
+	// Taken after its states have run this tick, as in MUGEN (and Ikemen's
+	// lifeAdd at the end of the getter's turn): they, and the attacker's
+	// before them, see the life it had (Kung Fu Man's "enemy,life" 1000 the
+	// tick he is hit, then 943).
 	if (!isPlayerProjectile(p) && getPlayerStateMoveType(p) == MUGEN_STATE_MOVE_TYPE_BEING_HIT) {
-		addPlayerDamage(p, tOtherPlayer, damage);
+		p->mPendingHitDamage += damage;
+		p->mPendingHitDamageRootID = tOtherPlayer->mRootID;
+		p->mIsPendingHitDamageGuardKO = p->mIsPendingHitDamageGuardKO || isPlayerGuarding(p) || p->mIsTakingGuardKOHit;
 	}
 	p->mIsTakingGuardKOHit = 0;
 	addPlayerPower(getPlayerRoot(p), powerUp1);
@@ -2947,7 +2977,7 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 	}
 
 	if (hitPauseDuration) {
-		setPlayerHitPaused(tOtherPlayer, hitPauseDuration);
+		setPlayerAttackerHitPaused(tOtherPlayer, hitPauseDuration);
 	}
 
 	p->mIsHitOverWaitActive = 0;
@@ -3192,7 +3222,7 @@ static void handleReversalDefHit(DreamPlayer* p, DreamPlayer* tOtherPlayer) {
 	}
 
 	if (hitPauseDuration) {
-		setPlayerHitPaused(p, hitPauseDuration);
+		setPlayerAttackerHitPaused(p, hitPauseDuration);
 	}
 
 	if (!isOtherStillThere) return;
@@ -4551,23 +4581,14 @@ static int isPlayerInCustomStateFromHit(DreamPlayer* p) {
 	return p->mIsHitOverridden || (getActiveHitDataPlayer2StateNumber(p) != -1);
 }
 
-static int doesHitVelocityApplyToPlayer(DreamPlayer* p) {
-	return !isPlayerInCustomStateFromHit(p);
-}
-
-static void setPlayerVelocityToHitVelocity(DreamPlayer* p) {
-	setPlayerVelocityX(p, getActiveHitDataVelocityX(p), getPlayerCoordinateP(p));
-	setPlayerVelocityY(p, getActiveHitDataVelocityY(p), getPlayerCoordinateP(p));
-}
-
 void setPlayerHitShakeOver(DreamPlayer* p) {
 	p->mIsHitShakeActive = 0;
 
 	const auto hitDuration = getPlayerHitOverDuration(p);
 
-	if (doesHitVelocityApplyToPlayer(p)) {
-		setPlayerVelocityToHitVelocity(p);
-	}
+	// The hit's velocity is not given here: as in MUGEN (and Ikemen), only
+	// by the get-hit states' HitVelSet (common1's 5001, 5030...). Given as
+	// the shake ended, before the states, the others saw it a tick early.
 
 	p->mIsHitOverWaitActive = 1;
 	p->mHitOverNow = 0;
@@ -4741,6 +4762,20 @@ void setPlayerHitPaused(DreamPlayer* p, int tDuration)
 	p->mIsHitPauseOnlyShake = 0;
 	p->mHitPauseNow = 0;
 	p->mHitPauseDuration = tDuration;
+	p->mHitPauseCountedGameTime = -1;
+}
+
+// The one who made a hit: the tick it hit counts as one of its pause, as in
+// MUGEN (Kung Fu Man's 210, pausetime 12: his states frozen 11 ticks, the
+// move over a tick sooner each hit). The hits come before the states, in
+// the tick after the one that made them, each player's pause counted then
+// already or not.
+static void setPlayerAttackerHitPaused(DreamPlayer* p, int tDuration)
+{
+	if (tDuration <= 1) return;
+	setPlayerHitPaused(p, tDuration);
+	p->mHitPauseNow = 1;
+	p->mHitPauseCountedGameTime = getDreamGameTime();
 }
 
 // The one hit freezes in place (hit shake). As in MUGEN and Ikemen, its
@@ -4848,7 +4883,24 @@ static int scaleLifeChange(int tValue, double tMultiplier)
 	return clampLifeChange(scaled < 0 ? -floor(-scaled + 0.5) : floor(scaled + 0.5));
 }
 
+static void addPlayerDamageFromRoot(DreamPlayer* p, int tDamagingRootID, int tDamage, int tIsGuardKO);
+
 void addPlayerDamage(DreamPlayer* p, DreamPlayer* tDamagingPlayer, int tDamage)
+{
+	addPlayerDamageFromRoot(p, tDamagingPlayer->mRootID, tDamage, isPlayerGuarding(p) || p->mIsTakingGuardKOHit);
+}
+
+// A hit's damage, once its states have run (see setPlayerHit).
+static void applyPlayerPendingHitDamage(DreamPlayer* p) {
+	if (!p->mPendingHitDamage && !p->mIsPendingHitDamageGuardKO) return;
+	const int damage = p->mPendingHitDamage;
+	const int isGuardKO = p->mIsPendingHitDamageGuardKO;
+	p->mPendingHitDamage = 0;
+	p->mIsPendingHitDamageGuardKO = 0;
+	addPlayerDamageFromRoot(p, p->mPendingHitDamageRootID, damage, isGuardKO);
+}
+
+static void addPlayerDamageFromRoot(DreamPlayer* p, int tDamagingRootID, int tDamage, int tIsGuardKO)
 {
 	long long newLife = (long long)p->mLife - (long long)tDamage;
 	if (newLife > 2147483647LL) newLife = 2147483647LL;
@@ -4861,8 +4913,8 @@ void addPlayerDamage(DreamPlayer* p, DreamPlayer* tDamagingPlayer, int tDamage)
 		p->mLife = 1;
 	}
 	if (p->mLife <= 0) {
-		p->mCheeseWinFlag = isPlayerGuarding(p) || p->mIsTakingGuardKOHit;
-		p->mSuicideWinFlag = (p->mRootID == tDamagingPlayer->mRootID);
+		p->mCheeseWinFlag = tIsGuardKO;
+		p->mSuicideWinFlag = (p->mRootID == tDamagingRootID);
 		// A helper is KOed at once (New Kyouki's rely on it); a player at the
 		// start of its next update, as in MUGEN and Ikemen, where it happens
 		// after every character has acted: until then it is still Alive

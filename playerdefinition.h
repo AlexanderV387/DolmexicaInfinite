@@ -232,6 +232,7 @@ struct DreamPlayer {
 	int mIsHitPauseOnlyShake;
 	int mHitPauseNow;
 	int mHitPauseDuration;
+	int mHitPauseCountedGameTime;   // the tick already counted, its hit's (see setPlayerAttackerHitPaused)
 
 	int mSuperMoveTime;
 	int mPauseMoveTime;
@@ -254,6 +255,10 @@ struct DreamPlayer {
 
 	int mCheeseWinFlag;
 	int mSuicideWinFlag;
+	// A hit's damage, taken after its own states have run that tick (see setPlayerHit).
+	int mPendingHitDamage;
+	int mPendingHitDamageRootID;
+	int mIsPendingHitDamageGuardKO;
 
 	int mHitCount;
 	int mFallAmountInCombo;
