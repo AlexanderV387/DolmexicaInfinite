@@ -735,16 +735,27 @@ static void updateCameraMovementX() {
 	float lx = (left + gStageData.mCamera.mTension) - minX;
 	float rx = maxX - (right - gStageData.mCamera.mTension);
 
-	if (lx <= 0 && rx > 0) {
-		float delta = min(rx, -lx);
-		delta = transformDreamCoordinates(delta, gStageData.mStageInfo.mLocalCoordinates.x, getDreamMugenStageHandlerCameraCoordinateP());
-		addDreamMugenStageHandlerCameraPositionX(delta);
+	// One within the tension of a side: followed until the other is at
+	// the other side's screenleft or screenright (as far as players go),
+	// not only until that one is within the tension too. Measured in MUGEN
+	// 1.1: walked back, Kung Fu Man got to the side with his foe standing
+	// at the other (the camera stopped 45 pixels before here, the one
+	// walking held at the side). Both within it: between them, as Ikemen.
+	const float screenLeft = float(getDreamStageLeftEdgeMinimumPlayerDistance(camCoord));
+	const float screenRight = float(getDreamStageRightEdgeMinimumPlayerDistance(camCoord));
+	float delta = 0;
+	if (lx > 0 && rx > 0) {
+		delta = (rx - lx) / 2;
 	}
-	else if (lx > 0 && rx <= 0) {
-		float delta = min(lx, -rx);
-		delta = transformDreamCoordinates(delta, gStageData.mStageInfo.mLocalCoordinates.x, getDreamMugenStageHandlerCameraCoordinateP());
-		addDreamMugenStageHandlerCameraPositionX(-delta);
+	else if (rx > 0) {
+		delta = max(0.0f, min(rx, minX - (left + screenLeft)));
 	}
+	else if (lx > 0) {
+		delta = -max(0.0f, min(lx, (right - screenRight) - maxX));
+	}
+	if (delta == 0) return;
+	delta = transformDreamCoordinates(delta, gStageData.mStageInfo.mLocalCoordinates.x, getDreamMugenStageHandlerCameraCoordinateP());
+	addDreamMugenStageHandlerCameraPositionX(delta);
 }
 
 static void updateCameraMovementY() {
