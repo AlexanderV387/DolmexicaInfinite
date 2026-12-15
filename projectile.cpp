@@ -216,13 +216,20 @@ void handleProjectileHit(DreamPlayer* tProjectile, int tWasGuarded, int tWasCanc
 	Projectile* e = (Projectile*)int_map_get(&gProjectileData.mProjectileList, tProjectile->mProjectileDataID);
 	e->mMissHitNow = 0;
 
-	DreamPlayer* owner = tProjectile->mParent;
-	owner->mHasLastContactProjectile = 1;
-	owner->mLastContactProjectileTime = 0;
-	owner->mLastContactProjectileID = e->mID;
-	owner->mLastContactProjectileWasCanceled = tWasCanceled;
-	owner->mLastContactProjectileWasGuarded = !tWasCanceled && tWasGuarded;
-	owner->mLastContactProjectileWasHit = !tWasCanceled && !tWasGuarded;
+	// The helper that made it and its root both see the contact (ProjHit,
+	// ProjHitTime...), as measured in MUGEN 1.1: Orochi's ProjHitTime(1000)
+	// went back to 0 on each hit of his helpers' projectiles.
+	DreamPlayer* owners[2] = { tProjectile->mParent, getPlayerRoot(tProjectile->mParent) };
+	for (int i = 0; i < 2; i++) {
+		DreamPlayer* owner = owners[i];
+		if (i == 1 && owner == owners[0]) break;
+		owner->mHasLastContactProjectile = 1;
+		owner->mLastContactProjectileTime = 0;
+		owner->mLastContactProjectileID = e->mID;
+		owner->mLastContactProjectileWasCanceled = tWasCanceled;
+		owner->mLastContactProjectileWasGuarded = !tWasCanceled && tWasGuarded;
+		owner->mLastContactProjectileWasHit = !tWasCanceled && !tWasGuarded;
+	}
 
 	e->mHitAmountBeforeVanishing--;
 	if (e->mHitAmountBeforeVanishing > 0) {
