@@ -1487,6 +1487,31 @@ void setHitDataPaletteEffectAddition(DreamPlayer* tPlayer, int tR, int tG, int t
 	e->mPaletteEffectAddition = Vector3DI(tR, tG, tB) / 256.0;
 }
 
+void setHitDataPaletteEffectSineAddition(DreamPlayer* tPlayer, int tR, int tG, int tB, int tPeriod)
+{
+	assert(isGeneralPlayer(tPlayer));
+	PlayerHitData* e = &tPlayer->mPassiveHitData;
+	e->mPaletteEffectSineAmplitude = Vector3DI(tR, tG, tB) / 256.0;
+	e->mPaletteEffectSinePeriod = tPeriod;
+}
+
+void setHitDataPaletteEffectInvertAll(DreamPlayer* tPlayer, int tInvertAll)
+{
+	assert(isGeneralPlayer(tPlayer));
+	tPlayer->mPassiveHitData.mPaletteEffectInvertAll = tInvertAll;
+}
+
+void setHitDataPaletteEffectColor(DreamPlayer* tPlayer, int tColor)
+{
+	assert(isGeneralPlayer(tPlayer));
+	tPlayer->mPassiveHitData.mPaletteEffectColor = tColor / 256.0f;
+}
+
+Vector3D getActiveHitDataPaletteEffectSineAmplitude(DreamPlayer* tPlayer) { assert(isGeneralPlayer(tPlayer)); return tPlayer->mActiveHitData.mPaletteEffectSineAmplitude; }
+int getActiveHitDataPaletteEffectSinePeriod(DreamPlayer* tPlayer) { assert(isGeneralPlayer(tPlayer)); return tPlayer->mActiveHitData.mPaletteEffectSinePeriod; }
+int getActiveHitDataPaletteEffectInvertAll(DreamPlayer* tPlayer) { assert(isGeneralPlayer(tPlayer)); return tPlayer->mActiveHitData.mPaletteEffectInvertAll; }
+float getActiveHitDataPaletteEffectColor(DreamPlayer* tPlayer) { assert(isGeneralPlayer(tPlayer)); return tPlayer->mActiveHitData.mPaletteEffectColor; }
+
 int getActiveHitDataEnvironmentShakeTime(DreamPlayer* tPlayer)
 {
 	assert(isGeneralPlayer(tPlayer));

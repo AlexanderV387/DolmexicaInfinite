@@ -2635,7 +2635,7 @@ static void setPlayerHitPosition(DreamPlayer* p, DreamPlayer* tAttackingPlayer) 
 static void setPlayerHitPaletteEffects(DreamPlayer* p) {
 	const auto duration = getActiveHitDataPaletteEffectTime(p);
 	if (!duration) return;
-	setPlayerPaletteEffect(p, duration, getActiveHitDataPaletteEffectAddition(p), getActiveHitDataPaletteEffectMultiplication(p), Vector3D(0, 0, 0), 1, 0, 1.0, 0);
+	setPlayerPaletteEffect(p, duration, getActiveHitDataPaletteEffectAddition(p), getActiveHitDataPaletteEffectMultiplication(p), getActiveHitDataPaletteEffectSineAmplitude(p), getActiveHitDataPaletteEffectSinePeriod(p), getActiveHitDataPaletteEffectInvertAll(p), getActiveHitDataPaletteEffectColor(p), 0);
 }
 
 static void payJuggleCost(DreamPlayer* p, DreamPlayer* tOtherPlayer);
