@@ -4753,6 +4753,13 @@ static void unpausePlayer(DreamPlayer* p) {
 	forceUnpausePlayer(p);
 }
 
+// Its .def's mugenversion is 1.x (1.0, 1.1), not an older one (04,14,2002).
+static int isPlayerMugenVersionOne(DreamPlayer* p) {
+	const char* v = p->mHeader->mConstants.mMugenVersion;
+	while (*v == ' ' || *v == '\t') v++;
+	return atoi(v) == 1;
+}
+
 void setPlayerHitPaused(DreamPlayer* p, int tDuration)
 {
 	if (isPlayerProjectile(p)) return;
@@ -4765,13 +4772,19 @@ void setPlayerHitPaused(DreamPlayer* p, int tDuration)
 	p->mHitPauseCountedGameTime = -1;
 }
 
-// The one who made a hit: the tick it hit counts as one of its pause, as in
-// MUGEN (Kung Fu Man's 210, pausetime 12: his states frozen 11 ticks, the
-// move over a tick sooner each hit). The hits come before the states, in
+// The one who made a hit: for a character of an older MUGEN (WinMUGEN's
+// "mugenversion = 04,14,2002"), the tick it hit counts as one of its pause,
+// as MUGEN 1.1 does (Ikemen's hpFix the other way round): Kung Fu Man's 210,
+// pausetime 12, his states frozen 11 ticks; Mileena's ("1.0"), pausetime 10,
+// frozen 10. The hits come before the states, in
 // the tick after the one that made them, each player's pause counted then
 // already or not.
 static void setPlayerAttackerHitPaused(DreamPlayer* p, int tDuration)
 {
+	if (isPlayerMugenVersionOne(p)) {
+		setPlayerHitPaused(p, tDuration);
+		return;
+	}
 	if (tDuration <= 1) return;
 	setPlayerHitPaused(p, tDuration);
 	p->mHitPauseNow = 1;
