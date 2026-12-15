@@ -443,6 +443,7 @@ static void resetHelperState(DreamPlayer* p) {
 	p->mGetHitVarHitCount = 0;
 	p->mGetHitVarGuarded = 0;
 	p->mUnhittableTime = 0;
+	p->mIsTakingGuardKOHit = 0;
 	p->mGetHitVarAnimType = 0;
 	p->mGetHitVarHitTime = -1;
 	p->mGetHitVarCtrlTime = 0;
@@ -1297,7 +1298,7 @@ static void updateBinding(DreamPlayer* p) {
 }
 
 static int isPlayerGuarding(DreamPlayer* p) {
-	(void)p;
+	if (p->mIsTakingGuardKOHit) return 0;
 	return getPlayerState(p) >= 120 && getPlayerState(p) <= 155;
 }
 
@@ -2570,6 +2571,44 @@ static void setPlayerHitPaletteEffects(DreamPlayer* p) {
 
 static void payJuggleCost(DreamPlayer* p, DreamPlayer* tOtherPlayer);
 
+// A hit that KOs, as in MUGEN 1.1 (Ikemen's "Hit behavior on KO"): it
+// makes the one hit fall (forcenofall or not) and, for a player (not a
+// helper), adds the KO velocity: on the ground x times ground.gethit.ko.xmul
+// when not sent up, then ko.add away from the attacker, y up by ko.add to at
+// least ko.ymin. Measured: Kung Fu Man KOed by his 210 (ground.velocity
+// -5.5, forcenofall) shakes in 5000, then flies off in 5030 at x -6.13,
+// y -6. Here he was put lying down in 5080 the next tick, wherever he was.
+static void applyPlayerKOHitBehavior(DreamPlayer* p, DreamPlayer* tOtherPlayer) {
+	if (isPlayerGuarding(p) || isPlayerProjectile(p)) return;
+	if (isDreamNoKOActive() || (gPlayerDefinition.mIsInTrainingMode && !isPlayerHelper(p))) return;
+	const int damage = scaleHitDamage(getActiveHitDataDamage(p), getPlayerAttackMultiplier(tOtherPlayer) * getInvertedPlayerDefenseMultiplier(p));
+	if (damage < p->mLife) return;
+	if (!getActiveHitDataKill(p) && p->mIsAlive) return;
+
+	p->mIsFalling = 1;
+	if (isPlayerHelper(p)) return;
+	const auto& velocityData = p->mHeader->mFiles.mConstants.mVelocityData;
+	const int coordinateP = getPlayerCoordinateP(p);
+	float x = getActiveHitDataVelocityX(p);
+	float y = getActiveHitDataVelocityY(p);
+	const auto stateType = getPlayerStateType(p);
+	auto addAway = [](float tVelocity, float tAdd) {
+		if (tVelocity == 0) return tVelocity;
+		return tVelocity + tAdd * (tVelocity > 0 ? -1.0f : 1.0f);
+	};
+	if (stateType == MUGEN_STATE_TYPE_AIR) {
+		x = addAway(x, velocityData.mAirGetHitKOAdd.x);
+		if (y <= 0) y = std::min(y + velocityData.mAirGetHitKOAdd.y, velocityData.mAirGetHitKOYMinimum);
+	}
+	else if (stateType != MUGEN_STATE_TYPE_LYING) {
+		if (y == 0) x *= velocityData.mGroundGetHitKOXMultiplier;
+		x = addAway(x, velocityData.mGroundGetHitKOAdd.x);
+		if (y <= 0) y = std::min(y + velocityData.mGroundGetHitKOAdd.y, velocityData.mGroundGetHitKOYMinimum);
+	}
+	setActiveHitDataVelocityX(p, x, coordinateP);
+	setActiveHitDataVelocityY(p, y, coordinateP);
+}
+
 static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitData) {
 	setProfilingSectionMarkerCurrentFunction();
 	const int wasFalling = p->mIsFalling;
@@ -2600,6 +2639,21 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 
 	if (getPlayerUnguardableFlag(tOtherPlayer) || (isPlayerGuarding(p) && !checkPlayerHitGuardFlagsAndReturnIfGuardable(p, getActiveHitDataGuardFlag(p)))) {
 		setPlayerUnguarding(p);
+	}
+	// Guarded only when it lives through the guard's damage, as in MUGEN
+	// (Ikemen's guardko): one that would die guarding takes the whole hit,
+	// its damage, sparks and states. Measured in MUGEN 1.1: Kung Fu Man at
+	// 20 life guarding a 57,30 hit goes to 5000 at 0; here he died in his
+	// guard and lay down in 5080. Still a cheese win for the attacker.
+	p->mIsTakingGuardKOHit = 0;
+	if (isPlayerGuarding(p) && getActiveHitDataGuardKill(p) && !isDreamNoKOActive() && !(gPlayerDefinition.mIsInTrainingMode && !isPlayerHelper(p))) {
+		const int guardDamage = scaleHitDamage(getActiveHitDataGuardDamage(p), getPlayerAttackMultiplier(tOtherPlayer) * getInvertedPlayerDefenseMultiplier(p));
+		if (guardDamage > 0 && guardDamage >= p->mLife) {
+			// Not guarding for this hit (no state change: running state 0
+			// now could send it back into a guard state).
+			p->mIsGuardingInternally = 0;
+			p->mIsTakingGuardKOHit = 1;
+		}
 	}
 
 	// gethitvar(hitcount), as in MUGEN (and Ikemen): the hits this player
@@ -2688,6 +2742,7 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 		p->mActiveHitData.mGroundType = swapHeight(p->mActiveHitData.mGroundType);
 		p->mActiveHitData.mAirType = swapHeight(p->mActiveHitData.mAirType);
 	}
+	applyPlayerKOHitBehavior(p, tOtherPlayer);
 	p->mGetHitVarHitTime = std::max(0, hitTime);
 	p->mGetHitVarCtrlTime = controlTime;
 	p->mGetHitVarSlideTime = isPlayerGuarding(p) ? getActiveHitDataGuardSlideTime(p) : getActiveHitDataGroundSlideTime(p);
@@ -2814,6 +2869,7 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 	if (!isPlayerProjectile(p) && getPlayerStateMoveType(p) == MUGEN_STATE_MOVE_TYPE_BEING_HIT) {
 		addPlayerDamage(p, tOtherPlayer, damage);
 	}
+	p->mIsTakingGuardKOHit = 0;
 	addPlayerPower(getPlayerRoot(p), powerUp1);
 	addPlayerPower(tOtherPlayer, powerUp2);
 
@@ -4672,14 +4728,12 @@ static void setPlayerDead(DreamPlayer* p) {
 	if (p->mRegisteredStateMachine->mIsUsingTemporaryOtherStateMachine && getPlayerStateMoveType(p) == MUGEN_STATE_MOVE_TYPE_BEING_HIT) {
 		return;
 	}
-	const auto activeVelocity = transformDreamCoordinates(getActiveHitDataVelocityY(p), getPlayerCoordinateP(p), 320);
-	if (activeVelocity >= -6.0) {
-		setActiveHitDataVelocityY(p, -6.0, 320);
-	}
-	else {
-		setActiveHitDataVelocityY(p, activeVelocity - 2.0f, 320);
-	}
-	changePlayerStateToSelf(p, 5080);
+	// Being hit, it stays in its hit states (the hit made it fall, see
+	// applyPlayerKOHitBehavior); KOed some other way (LifeAdd), a player
+	// falls from where it is, in 5030 (as Ikemen; helpers stay as they are).
+	if (getPlayerStateMoveType(p) == MUGEN_STATE_MOVE_TYPE_BEING_HIT || isPlayerHelper(p)) return;
+	p->mIsFalling = 1;
+	changePlayerStateToSelf(p, 5030);
 }
 
 float getPlayerDeathVelAddY(DreamPlayer* p, int tCoordinateP)
@@ -4726,7 +4780,7 @@ void addPlayerDamage(DreamPlayer* p, DreamPlayer* tDamagingPlayer, int tDamage)
 		p->mLife = 1;
 	}
 	if (p->mLife <= 0) {
-		p->mCheeseWinFlag = isPlayerGuarding(p);
+		p->mCheeseWinFlag = isPlayerGuarding(p) || p->mIsTakingGuardKOHit;
 		p->mSuicideWinFlag = (p->mRootID == tDamagingPlayer->mRootID);
 		// A helper is KOed at once (New Kyouki's rely on it); a player at the
 		// start of its next update, as in MUGEN and Ikemen, where it happens

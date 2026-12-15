@@ -494,6 +494,13 @@ static void loadMugenConstantsVelocityData(DreamMugenConstantsVelocityData* tVel
 	tVelocityData->mAirGetHitExtraXWhenHoldingForward = getMugenDefFloatOrDefault(tScript, "velocity", "air.gethit.airrecover.fwd", 0);
 	tVelocityData->mAirGetHitExtraYWhenHoldingUp = getMugenDefFloatOrDefault(tScript, "velocity", "air.gethit.airrecover.up", -2);
 	tVelocityData->mAirGetHitExtraYWhenHoldingDown = getMugenDefFloatOrDefault(tScript, "velocity", "air.gethit.airrecover.down", 1.5);
+
+	// The velocity added to a hit that KOs, as in MUGEN 1.1 (and Ikemen).
+	tVelocityData->mAirGetHitKOAdd = getMugenDefVector2DOrDefault(tScript, "velocity", "air.gethit.ko.add", Vector2D(-2.5f, -2.0f));
+	tVelocityData->mAirGetHitKOYMinimum = getMugenDefFloatOrDefault(tScript, "velocity", "air.gethit.ko.ymin", -3.0);
+	tVelocityData->mGroundGetHitKOXMultiplier = getMugenDefFloatOrDefault(tScript, "velocity", "ground.gethit.ko.xmul", 0.66);
+	tVelocityData->mGroundGetHitKOAdd = getMugenDefVector2DOrDefault(tScript, "velocity", "ground.gethit.ko.add", Vector2D(-2.5f, -2.0f));
+	tVelocityData->mGroundGetHitKOYMinimum = getMugenDefFloatOrDefault(tScript, "velocity", "ground.gethit.ko.ymin", -6.0);
 }
 
 static void loadMugenConstantsMovementData(DreamMugenConstantsMovementData* tMovementData, MugenDefScript* tScript) {

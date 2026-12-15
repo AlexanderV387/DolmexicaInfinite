@@ -266,6 +266,11 @@ typedef struct {
 	float mAirGetHitExtraXWhenHoldingForward;
 	float mAirGetHitExtraYWhenHoldingUp;
 	float mAirGetHitExtraYWhenHoldingDown;
+	Vector2D mAirGetHitKOAdd;
+	float mAirGetHitKOYMinimum;
+	float mGroundGetHitKOXMultiplier;
+	Vector2D mGroundGetHitKOAdd;
+	float mGroundGetHitKOYMinimum;
 
 } DreamMugenConstantsVelocityData;
 
