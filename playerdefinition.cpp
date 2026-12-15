@@ -1505,33 +1505,30 @@ static void updatePush(DreamPlayer* p) {
 	if (!p->mPushDisabledFlag && otherPlayer->mPushDisabledFlag) return;
 	const int isMovingSelf = !p->mPushDisabledFlag;
 
-	float frontX1 = getPlayerFrontXPlayer(p, getPlayerCoordinateP(p));
-	float frontX2 = getPlayerFrontXPlayer(otherPlayer, getPlayerCoordinateP(p));
+	const int coordinateP = getPlayerCoordinateP(p);
+	const float x1 = getPlayerPositionX(p, coordinateP);
+	const float x2 = getPlayerPositionX(otherPlayer, coordinateP);
 
-	float x1 = getPlayerPositionX(p, getPlayerCoordinateP(p));
-	float x2 = getPlayerPositionX(otherPlayer, getPlayerCoordinateP(p));
-
-	float distX = getPlayerDistanceToFrontOfOtherPlayerX(p, getPlayerCoordinateP(p));
-
-	const float y1 = getPlayerPositionY(p, getPlayerCoordinateP(p));
-	const float y2 = getPlayerPositionY(otherPlayer, getPlayerCoordinateP(p));
-	if (y1 - getPlayerHeight(p, getPlayerCoordinateP(p)) >= y2) return;
-	if (y2 - getPlayerHeight(otherPlayer, getPlayerCoordinateP(p)) >= y1) return;
+	const float y1 = getPlayerPositionY(p, coordinateP);
+	const float y2 = getPlayerPositionY(otherPlayer, coordinateP);
+	if (y1 - getPlayerHeight(p, coordinateP) >= y2) return;
+	if (y2 - getPlayerHeight(otherPlayer, coordinateP) >= y1) return;
 	if (!havePlayersPassiveBoxesOverlap(p, otherPlayer)) return;
 
-	if (x1 < x2) {
-		if (frontX1 > frontX2) {
-			if (isMovingSelf) setPlayerPositionX(p, x1 - distX / 2, getPlayerCoordinateP(p));
-			setPlayerPositionX(otherPlayer, x2 + distX / 2, getPlayerCoordinateP(p));
-		}
-	}
-	else {
-		if (frontX1 < frontX2) {
-			if (isMovingSelf) setPlayerPositionX(p, x1 + distX / 2, getPlayerCoordinateP(p));
-			setPlayerPositionX(otherPlayer, x2 - distX / 2, getPlayerCoordinateP(p));
-		}
-	}
+	// Pushed apart by how much their widths overlap, whichever way each
+	// faces (as Ikemen's size boxes). By their fronts alone, one behind the
+	// other facing the same way (hit from behind, it keeps facing away for
+	// some ticks) was never pushed: they stood one inside the other.
+	const float front1 = getPlayerFrontXPlayer(p, coordinateP);
+	const float back1 = getPlayerBackXPlayer(p, coordinateP);
+	const float front2 = getPlayerFrontXPlayer(otherPlayer, coordinateP);
+	const float back2 = getPlayerBackXPlayer(otherPlayer, coordinateP);
+	const float overlap = std::min(std::max(front1, back1), std::max(front2, back2)) - std::max(std::min(front1, back1), std::min(front2, back2));
+	if (overlap <= 0) return;
 
+	const float direction = x1 < x2 ? -1.0f : 1.0f;
+	if (isMovingSelf) setPlayerPositionX(p, x1 + direction * overlap / 2, coordinateP);
+	setPlayerPositionX(otherPlayer, x2 - direction * overlap / 2, coordinateP);
 }
 
 static void updateAngle(DreamPlayer* p) {
@@ -1559,11 +1556,11 @@ static void updatePushFlags() {
 
 #define CORNER_CHECK_EPSILON 1
 
-// At the screen's side, by its body as bound there (a Width of this tick's)
-// or by its own size: Chun Li xi's guard sets a narrower Width some ticks,
-// then not in the corner while she stood at the wall, no corner push for
-// the one hitting her, Scream's blocked chain went on forever (Ikemen
-// checks the position alone).
+// At the screen's side, by its edges as bound there (a Width of this
+// tick's) or by its position alone, as Ikemen: Chun Li xi's guard sets a
+// Width's edges some ticks; by them alone she was not in the corner while
+// she stood at the wall, no corner push for the one hitting her, Scream's
+// blocked chain went on forever.
 static int isPlayerInCornerWithEdges(DreamPlayer* p, int tIsCheckingRightCorner, float tBack, float tFront) {
 	if (tIsCheckingRightCorner) {
 		float right = getDreamStageRightOfPlayfield(getPlayerCoordinateP(p)) - getDreamStageRightEdgeMinimumPlayerDistance(getPlayerCoordinateP(p));
@@ -1580,7 +1577,8 @@ static int isPlayerInCornerWithEdges(DreamPlayer* p, int tIsCheckingRightCorner,
 static int isPlayerInCorner(DreamPlayer* p, int tIsCheckingRightCorner) {
 	const int coordinateP = getPlayerCoordinateP(p);
 	if (isPlayerInCornerWithEdges(p, tIsCheckingRightCorner, getPlayerBackXStage(p, coordinateP), getPlayerFrontXStage(p, coordinateP))) return 1;
-	return isPlayerInCornerWithEdges(p, tIsCheckingRightCorner, getPlayerBackX(p, coordinateP), getPlayerFrontX(p, coordinateP));
+	const float x = getPlayerPositionX(p, coordinateP);
+	return isPlayerInCornerWithEdges(p, tIsCheckingRightCorner, x, x);
 }
 
 static void updateStageBorderPost(DreamPlayer* p) {
@@ -5009,42 +5007,52 @@ void setPlayerPauseMoveTime(DreamPlayer* p, int tPauseMoveTime)
 	p->mPauseMoveTime = tPauseMoveTime;
 }
 
+// The edges as far as a player goes: the screen's sides less the stage's
+// screenleft and screenright (MUGEN 1.1 and Ikemen measure from there:
+// walked back to the side, BackEdgeDist 0).
+static float getPlayerBoundEdgeDistanceInward(DreamPlayer* p, int tIsRightSide, int tCoordinateP) {
+	return float(tIsRightSide ? getDreamStageRightEdgeMinimumPlayerDistance(tCoordinateP) : getDreamStageLeftEdgeMinimumPlayerDistance(tCoordinateP));
+}
+
 float getPlayerFrontAxisDistanceToScreen(DreamPlayer* p, int tCoordinateP)
 {
 	float x = getPlayerPositionX(p, tCoordinateP);
 	float screenX = getPlayerScreenEdgeInFrontX(p, tCoordinateP);
-	if (getPlayerIsFacingRight(p)) return screenX - x;
-	else return x - screenX;
+	const float inward = getPlayerBoundEdgeDistanceInward(p, getPlayerIsFacingRight(p), tCoordinateP);
+	if (getPlayerIsFacingRight(p)) return screenX - inward - x;
+	else return x - (screenX + inward);
 }
 
 float getPlayerBackAxisDistanceToScreen(DreamPlayer* p, int tCoordinateP)
 {
 	float x = getPlayerPositionX(p, tCoordinateP);
 	float screenX = getPlayerScreenEdgeInBackX(p, tCoordinateP);
+	const float inward = getPlayerBoundEdgeDistanceInward(p, !getPlayerIsFacingRight(p), tCoordinateP);
 
-	if (getPlayerIsFacingRight(p)) return x - screenX;
-	else return screenX - x;
+	if (getPlayerIsFacingRight(p)) return x - (screenX + inward);
+	else return screenX - inward - x;
 }
 
+// MUGEN takes half a pixel more off in the air and one lying down (in 320
+// wide coordinates; Ikemen does it for MUGEN characters).
+static float getPlayerEdgeBodyDistanceStateOffset(DreamPlayer* p, int tCoordinateP) {
+	const auto stateType = getPlayerStateType(p);
+	if (stateType == MUGEN_STATE_TYPE_AIR) return transformDreamCoordinates(0.5, 320, tCoordinateP);
+	if (stateType == MUGEN_STATE_TYPE_LYING) return transformDreamCoordinates(1.0, 320, tCoordinateP);
+	return 0;
+}
+
+// Negative once past the edge, as in MUGEN: Abyss's beams, helpers that
+// destroy themselves at frontedgebodydist <= -15, were never destroyed
+// (never below 0 here), piling up until the heap ran out.
 float getPlayerFrontBodyDistanceToScreen(DreamPlayer* p, int tCoordinateP)
 {
-	float x = getPlayerFrontXStage(p, tCoordinateP);
-	float screenX = getPlayerScreenEdgeInFrontX(p, tCoordinateP);
-
-	// Negative once past the screen's edge, as in MUGEN: Abyss's beams,
-	// helpers that destroy themselves at frontedgebodydist <= -15, were
-	// never destroyed (never below 0 here), piling up until the heap ran out.
-	if (getPlayerIsFacingRight(p)) return screenX - x;
-	else return x - screenX;
+	return getPlayerFrontAxisDistanceToScreen(p, tCoordinateP) - getPlayerFrontWidthStage(p, tCoordinateP) - getPlayerEdgeBodyDistanceStateOffset(p, tCoordinateP);
 }
 
 float getPlayerBackBodyDistanceToScreen(DreamPlayer* p, int tCoordinateP)
 {
-	float x = getPlayerBackXStage(p, tCoordinateP);
-	float screenX = getPlayerScreenEdgeInBackX(p, tCoordinateP);
-
-	if (getPlayerIsFacingRight(p)) return x - screenX;
-	else return screenX - x;
+	return getPlayerBackAxisDistanceToScreen(p, tCoordinateP) - getPlayerBackWidthStage(p, tCoordinateP) - getPlayerEdgeBodyDistanceStateOffset(p, tCoordinateP);
 }
 
 // The size's ground or air width, attacking or not: MUGEN 1.1 does not use
@@ -5059,24 +5067,26 @@ float getPlayerFrontWidth(DreamPlayer* p, int tCoordinateP) {
 	}
 }
 
+// As in MUGEN 1.1 (and Ikemen): a Width's player values are added to the
+// size's for the tick, and its edge values are all there is between the
+// player and the screen's side (past screenleft and screenright), the
+// size not counting there. Measured in MUGEN: Kung Fu Man's 210 (Width
+// 15,0) pushes one behind him 15 more; walked back he stops at screenleft
+// (15) from the screen's side, BackEdgeDist and BackEdgeBodyDist 0. Here
+// Width replaced the size (Chun Li xi's guard, only edge = given: no width
+// at all to push with) and the size kept players 15 further from the side,
+// BackEdgeDist 30.
 float getPlayerFrontWidthPlayer(DreamPlayer* p, int tCoordinateP)
 {
-	if (p->mWidthFlag) {
-		return transformDreamCoordinates(p->mOneTickPlayerWidth.x, getPlayerCoordinateP(p), tCoordinateP);
-	}
-	else {
-		return getPlayerFrontWidth(p, tCoordinateP);
-	}
+	const float width = getPlayerFrontWidth(p, tCoordinateP);
+	if (!p->mWidthFlag) return width;
+	return width + transformDreamCoordinates(p->mOneTickPlayerWidth.x, getPlayerCoordinateP(p), tCoordinateP);
 }
 
 float getPlayerFrontWidthStage(DreamPlayer* p, int tCoordinateP)
 {
-	if (p->mWidthFlag) {
-		return transformDreamCoordinates(p->mOneTickStageWidth.x, getPlayerCoordinateP(p), tCoordinateP);
-	}
-	else {
-		return getPlayerFrontWidth(p, tCoordinateP);
-	}
+	if (!p->mWidthFlag) return 0;
+	return transformDreamCoordinates(p->mOneTickStageWidth.x, getPlayerCoordinateP(p), tCoordinateP);
 }
 
 float getPlayerBackWidth(DreamPlayer* p, int tCoordinateP) {
@@ -5090,22 +5100,15 @@ float getPlayerBackWidth(DreamPlayer* p, int tCoordinateP) {
 
 float getPlayerBackWidthPlayer(DreamPlayer* p, int tCoordinateP)
 {
-	if (p->mWidthFlag) {
-		return transformDreamCoordinates(p->mOneTickPlayerWidth.y, getPlayerCoordinateP(p), tCoordinateP);
-	}
-	else {
-		return getPlayerBackWidth(p, tCoordinateP);
-	}
+	const float width = getPlayerBackWidth(p, tCoordinateP);
+	if (!p->mWidthFlag) return width;
+	return width + transformDreamCoordinates(p->mOneTickPlayerWidth.y, getPlayerCoordinateP(p), tCoordinateP);
 }
 
 float getPlayerBackWidthStage(DreamPlayer* p, int tCoordinateP)
 {
-	if (p->mWidthFlag) {
-		return transformDreamCoordinates(p->mOneTickStageWidth.y, getPlayerCoordinateP(p), tCoordinateP);
-	}
-	else {
-		return getPlayerBackWidth(p, tCoordinateP);
-	}
+	if (!p->mWidthFlag) return 0;
+	return transformDreamCoordinates(p->mOneTickStageWidth.y, getPlayerCoordinateP(p), tCoordinateP);
 }
 
 
