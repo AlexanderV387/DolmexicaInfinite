@@ -412,11 +412,21 @@ void setDreamMugenStageHandlerCameraPosition(const Position2D& p)
 	gMugenStageHandlerData.mCameraTargetPosition = p;
 }
 
+// The camera's x as it follows the players: at once, not after the stage's
+// next update, as in MUGEN (and Ikemen), where the camera moves after the
+// players and before the screen's bounds and the next tick's triggers
+// (Orochi's foe sliding past the tension: "camerapos x", "pos x" and the
+// screen's sides a tick late).
+static void setCameraPositionXNow() {
+	gMugenStageHandlerData.mCameraPosition.x = gMugenStageHandlerData.mCameraPositionPreEffects.x + gMugenStageHandlerData.mCameraShakeOffset.x;
+}
+
 void addDreamMugenStageHandlerCameraPositionX(float tX)
 {
 	gMugenStageHandlerData.mCameraTargetPosition.x += tX;
 	gMugenStageHandlerData.mCameraTargetPosition = clampPositionToGeoRectangle(gMugenStageHandlerData.mCameraTargetPosition, gMugenStageHandlerData.mCameraRange);
 	gMugenStageHandlerData.mCameraPositionPreEffects.x = gMugenStageHandlerData.mCameraTargetPosition.x;
+	setCameraPositionXNow();
 
 }
 
@@ -425,6 +435,7 @@ void setDreamMugenStageHandlerCameraPositionX(float tX)
 	gMugenStageHandlerData.mCameraTargetPosition.x = tX;
 	gMugenStageHandlerData.mCameraTargetPosition = clampPositionToGeoRectangle(gMugenStageHandlerData.mCameraTargetPosition, gMugenStageHandlerData.mCameraRange);
 	gMugenStageHandlerData.mCameraPositionPreEffects.x = gMugenStageHandlerData.mCameraTargetPosition.x;
+	setCameraPositionXNow();
 }
 
 void addDreamMugenStageHandlerCameraPositionY(float tY) {

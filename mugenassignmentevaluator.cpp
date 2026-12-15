@@ -1840,8 +1840,9 @@ static AssignmentReturnValue* animFunction(DreamPlayer* tPlayer) { return makeNu
 static AssignmentReturnValue* animTimeFunction(DreamPlayer* tPlayer) { return makeNumberAssignmentReturn(getPlayerAnimationTimeDeltaUntilFinished(tPlayer)); }
 static AssignmentReturnValue* authorNameFunction(DreamPlayer* tPlayer) { return makeStringAssignmentReturn(getPlayerAuthorName(tPlayer)); }
 static AssignmentReturnValue* backEdgeFunction(DreamPlayer* tPlayer) { return makeFloatAssignmentReturn(getPlayerScreenEdgeInBackX(tPlayer, getActiveStateMachineCoordinateP())); }
-static AssignmentReturnValue* backEdgeBodyDistFunction(DreamPlayer* tPlayer) { return makeFloatAssignmentReturn(getPlayerBackBodyDistanceToScreen(tPlayer, getActiveStateMachineCoordinateP())); }
-static AssignmentReturnValue* backEdgeDistFunction(DreamPlayer* tPlayer) { return makeFloatAssignmentReturn(getPlayerBackAxisDistanceToScreen(tPlayer, getActiveStateMachineCoordinateP())); }
+// The edge distances are whole numbers in MUGEN 1.1 (measured: 151, not 151.6) and Ikemen.
+static AssignmentReturnValue* backEdgeBodyDistFunction(DreamPlayer* tPlayer) { return makeNumberAssignmentReturn(int(getPlayerBackBodyDistanceToScreen(tPlayer, getActiveStateMachineCoordinateP()))); }
+static AssignmentReturnValue* backEdgeDistFunction(DreamPlayer* tPlayer) { return makeNumberAssignmentReturn(int(getPlayerBackAxisDistanceToScreen(tPlayer, getActiveStateMachineCoordinateP()))); }
 static AssignmentReturnValue* bottomEdgeFunction(DreamPlayer* /*tPlayer*/) { return makeFloatAssignmentReturn(getDreamStageBottomEdgeY(getActiveStateMachineCoordinateP())); }
 static AssignmentReturnValue* cameraPosXFunction(DreamPlayer* /*tPlayer*/) { return makeFloatAssignmentReturn(getDreamCameraPositionX(getActiveStateMachineCoordinateP())); }
 static AssignmentReturnValue* cameraPosYFunction(DreamPlayer* /*tPlayer*/) { return makeFloatAssignmentReturn(getDreamCameraPositionY(getActiveStateMachineCoordinateP())); }
@@ -1853,8 +1854,8 @@ static AssignmentReturnValue* drawGameFunction(DreamPlayer* tPlayer) { return ma
 static AssignmentReturnValue* eFunction(DreamPlayer* /*tPlayer*/) { return makeFloatAssignmentReturn((float)M_E); }
 static AssignmentReturnValue* facingFunction(DreamPlayer* tPlayer) { return makeNumberAssignmentReturn(getPlayerIsFacingRight(tPlayer) ? 1 : -1); }
 static AssignmentReturnValue* frontEdgeFunction(DreamPlayer* tPlayer) { return makeFloatAssignmentReturn(getPlayerScreenEdgeInFrontX(tPlayer, getActiveStateMachineCoordinateP())); }
-static AssignmentReturnValue* frontEdgeBodyDistFunction(DreamPlayer* tPlayer) { return makeFloatAssignmentReturn(getPlayerFrontBodyDistanceToScreen(tPlayer, getActiveStateMachineCoordinateP())); }
-static AssignmentReturnValue* frontEdgeDistFunction(DreamPlayer* tPlayer) { return makeFloatAssignmentReturn(getPlayerFrontAxisDistanceToScreen(tPlayer, getActiveStateMachineCoordinateP())); }
+static AssignmentReturnValue* frontEdgeBodyDistFunction(DreamPlayer* tPlayer) { return makeNumberAssignmentReturn(int(getPlayerFrontBodyDistanceToScreen(tPlayer, getActiveStateMachineCoordinateP()))); }
+static AssignmentReturnValue* frontEdgeDistFunction(DreamPlayer* tPlayer) { return makeNumberAssignmentReturn(int(getPlayerFrontAxisDistanceToScreen(tPlayer, getActiveStateMachineCoordinateP()))); }
 static AssignmentReturnValue* gameHeightFunction(DreamPlayer* /*tPlayer*/) { return makeFloatAssignmentReturn(getDreamGameHeight(getActiveStateMachineCoordinateP())); }
 static AssignmentReturnValue* gameTimeFunction(DreamPlayer* /*tPlayer*/) { return makeNumberAssignmentReturn(getDreamGameTime()); }
 static AssignmentReturnValue* gameWidthFunction(DreamPlayer* /*tPlayer*/) { return makeFloatAssignmentReturn(getDreamGameWidth(getActiveStateMachineCoordinateP())); }
