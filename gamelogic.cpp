@@ -44,6 +44,8 @@ typedef struct {
 	int mIsActive;
 
 	int mNow;
+	float mTicks;
+	float mSpeed;
 } Slowdown;
 
 typedef struct {
@@ -443,15 +445,37 @@ static void dkoAnimationFinishedCB() {
 	gotoNextRoundWait();
 }
 
+// The KO slowdown as measured in MUGEN 1.1 (fight.def's slow.time = 60):
+// slow.time ticks of the game (not frames), a tick every 4 frames for the
+// first fifth of them, then every 3, 2, 1.5 and close to every frame. Kung
+// Fu Man KOed by a pausetime 12 hit: his foe's 12 ticks of hitpause took
+// 47 frames, then 20 ticks of 3 frames, 11 of 2, some 18 of 1 or 2, some
+// 150 frames in all. It was a tenth of the speed for 60 frames (6 ticks).
+static float getSlowdownSpeed(float tTicks, int tSlowTime) {
+	const float f = tTicks / tSlowTime;
+	if (f < 0.2f) return 0.25f;
+	if (f < 0.533f) return 1.0f / 3.0f;
+	if (f < 0.733f) return 0.5f;
+	if (f < 0.9f) return 2.0f / 3.0f;
+	return 0.85f;
+}
+
+static void setSlowdownSpeed(float tSpeed) {
+	if (gGameLogicData.mSlowdown.mSpeed == tSpeed) return;
+	gGameLogicData.mSlowdown.mSpeed = tSpeed;
+	setPlayersSpeed(tSpeed);
+	setDreamMugenStageHandlerSpeed(tSpeed);
+}
+
 static void startSlowdown() {
 	if (gGameLogicData.mSlowdown.mIsActive) return;
 	if (!getSlowTime()) return;
-	static const auto SLOWDOWN_SPEED = 0.1f;
-	setPlayersSpeed(SLOWDOWN_SPEED);
-	setDreamMugenStageHandlerSpeed(SLOWDOWN_SPEED);
 
 	gGameLogicData.mSlowdown.mNow = 0;
+	gGameLogicData.mSlowdown.mTicks = 0;
+	gGameLogicData.mSlowdown.mSpeed = -1;
 	gGameLogicData.mSlowdown.mIsActive = 1;
+	setSlowdownSpeed(getSlowdownSpeed(0, getSlowTime()));
 }
 
 static void stopSlowdown() {
@@ -468,9 +492,14 @@ static void updateSlowdown() {
 	if (!gGameLogicData.mSlowdown.mIsActive) return;
 
 	gGameLogicData.mSlowdown.mNow++;
-	if (gGameLogicData.mSlowdown.mNow >= getSlowTime()) {
+	gGameLogicData.mSlowdown.mTicks += gGameLogicData.mSlowdown.mSpeed;
+	if (gGameLogicData.mSlowdown.mTicks >= getSlowTime() - 0.001f) {
 		stopSlowdown();
+		return;
 	}
+	// AssertSpecial nokoslow: no slowdown while asserted.
+	const int isNoSlow = getPlayerNoKOSlowdownFlag(getRootPlayer(0)) || getPlayerNoKOSlowdownFlag(getRootPlayer(1));
+	setSlowdownSpeed(isNoSlow ? 1.0f : getSlowdownSpeed(gGameLogicData.mSlowdown.mTicks, getSlowTime()));
 }
 
 static void startKO() {
